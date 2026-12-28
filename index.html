@@ -36,13 +36,14 @@
           </button>
 
           <div class="currency-switcher" role="group" aria-label="切換顯示幣別">
-            <button type="button" class="currency-btn active" data-currency="EGP" id="cur-egp">EGP</button>
-            <button type="button" class="currency-btn" data-currency="TWD" id="cur-twd">台幣</button>
+            <button type="button" class="currency-btn active" data-currency="DUAL" id="cur-dual">EGP+USD</button>
+            <button type="button" class="currency-btn" data-currency="EGP" id="cur-egp">EGP</button>
             <button type="button" class="currency-btn" data-currency="USD" id="cur-usd">USD</button>
+            <button type="button" class="currency-btn" data-currency="TWD" id="cur-twd">台幣</button>
           </div>
 
-          <button type="button" id="open-rates-btn" class="rate-settings-btn" title="調整自訂匯率">
-            <span id="rate-badge-text" class="mono">1:1.60</span>
+          <button type="button" id="open-rates-btn" class="rate-settings-btn" title="調整自訂匯率（點此修改 USD/EGP 與 TWD/EGP）">
+            <span id="rate-badge-text" class="mono">$1:53.9</span>
             <span aria-hidden="true">⚙</span>
           </button>
         </div>
@@ -60,7 +61,7 @@
             殺價計算機
           </button>
           <button type="button" role="tab" class="nav-tab" id="tab-btn-map" data-tab="map" aria-selected="false">
-            分區地圖・良心店・防坑
+            分區地圖・換匯・防坑
           </button>
           <button type="button" role="tab" class="nav-tab" id="tab-btn-arabic" data-tab="arabic" aria-selected="false">
             阿語殺價卡 ＆ 數字解碼
@@ -78,21 +79,26 @@
     <div class="container">
       <div class="street-bar">
         <div class="street-calc-row">
-          <label class="street-input-cluster" for="quick-ask-input">
-            <span class="street-input-label">⚡ 老闆喊價</span>
-            <input type="number" id="quick-ask-input" class="street-input" value="1000" min="0" step="10" inputmode="numeric" aria-label="輸入老闆開價埃鎊" />
-            <span class="street-unit">EGP</span>
-          </label>
+          <div class="street-input-cluster">
+            <label class="street-input-label" for="quick-ask-input">⚡ 老闆喊價</label>
+            <input type="number" id="quick-ask-input" class="street-input" value="1000" min="0" step="any" inputmode="decimal" aria-label="輸入老闆開價" />
+            <div class="inline-cur-toggle" role="group" aria-label="選擇喊價幣別">
+              <button type="button" class="inline-cur-btn active" id="sq-cur-egp" data-sq-cur="EGP">EGP</button>
+              <button type="button" class="inline-cur-btn" id="sq-cur-usd" data-sq-cur="USD">USD</button>
+            </div>
+          </div>
 
           <div class="street-readout" id="street-quick-readout">
-            <span class="street-pill pill-open">① 先喊 <strong id="sq-open">320</strong></span>
-            <span class="street-pill pill-deal">② 成交 <strong id="sq-deal">400–520</strong></span>
-            <span class="street-pill pill-stop">③ 紅線 <strong id="sq-stop">580</strong></span>
+            <span class="street-pill pill-open"><span class="pill-k">① 先喊</span><strong id="sq-open">320 EGP</strong></span>
+            <span class="street-pill pill-deal"><span class="pill-k">② 成交</span><strong id="sq-deal">400–520 EGP</strong></span>
+            <span class="street-pill pill-stop"><span class="pill-k">③ 紅線</span><strong id="sq-stop">580 EGP</strong></span>
           </div>
+
+          <div class="street-fx-hint" id="quick-ask-fx-hint" aria-live="polite"></div>
         </div>
 
         <div class="street-panic-actions">
-          <button type="button" class="panic-btn panic-primary" id="sq-flash-offer-btn" title="把首輪反擊價放大成阿語＋EGP給老闆看">
+          <button type="button" class="panic-btn panic-primary" id="sq-flash-offer-btn" title="把首輪反擊價放大成阿語＋EGP/USD給老闆看">
             亮出反擊價
           </button>
           <button type="button" class="panic-btn" id="sq-panic-egp" title="全螢幕亮出：是埃鎊不是美金">
@@ -217,7 +223,7 @@
         <div class="section-header">
           <div>
             <h2 class="section-title">哈利利市集 30 項購買清單大全</h2>
-            <p class="section-desc">可切換「詳情卡」或「⚡ 極速掃價表」；點擊任一品項展開真假檢驗勾選表與專屬殺價策略。</p>
+            <p class="section-desc">每項皆附實拍工藝圖鑑與 <strong>EGP＋USD 雙幣並排</strong> 行情；可切換「詳情卡」或「⚡ 極速價目表」。</p>
           </div>
           <div class="view-switcher" role="group" aria-label="切換顯示模式">
             <button type="button" class="view-btn active" id="view-cards-btn" data-view="cards">詳情卡</button>
@@ -257,6 +263,8 @@
         </div>
 
         <div id="catalog-grid" class="item-grid"></div>
+
+        <div id="bonus-finds-section" class="bonus-finds-section" hidden></div>
 
         <div class="mamluk-divider" aria-hidden="true">❖ 開羅真品工藝辨識圖鑑 ❖</div>
 
@@ -302,12 +310,16 @@
             </div>
 
             <div class="form-group">
-              <label class="form-label" for="haggle-ask-input">
-                <span>老闆開價（單件 EGP 埃及鎊）</span>
-                <span class="form-hint" id="haggle-ask-fx">≈ NT$ 750 / $24</span>
-              </label>
-              <input type="number" id="haggle-ask-input" class="input-lg" min="0" step="10" value="1200" inputmode="numeric" />
-              <div class="quick-ask-row" aria-label="快速填入常見開價">
+              <div class="form-label" style="align-items: center; gap: 8px; flex-wrap: wrap;">
+                <label for="haggle-ask-input" style="margin: 0;">老闆開價（單件 <span id="haggle-ask-unit-label">EGP 埃及鎊</span>）</label>
+                <div class="inline-cur-toggle" role="group" aria-label="切換開價輸入幣別">
+                  <button type="button" class="inline-cur-btn active" id="haggle-cur-egp" data-haggle-cur="EGP">EGP</button>
+                  <button type="button" class="inline-cur-btn" id="haggle-cur-usd" data-haggle-cur="USD">USD</button>
+                </div>
+              </div>
+              <div class="form-hint" id="haggle-ask-fx" style="margin: 0 0 6px;">≈ $24 USD · NT$ 750</div>
+              <input type="number" id="haggle-ask-input" class="input-lg" min="0" step="any" value="1200" inputmode="decimal" />
+              <div class="quick-ask-row" id="haggle-quick-ask-row" aria-label="快速填入常見開價">
                 <button type="button" class="quick-num-btn" data-ask="200">200</button>
                 <button type="button" class="quick-num-btn" data-ask="500">500</button>
                 <button type="button" class="quick-num-btn" data-ask="800">800</button>
@@ -405,6 +417,17 @@
           </div>
         </div>
         <div class="shops-grid" id="honest-shops-grid"></div>
+
+        <div id="usd-egp-tips-wrapper">
+          <div class="mamluk-divider" id="usd-egp-tips-anchor" aria-hidden="true">❖ 美金 (USD) vs 埃鎊 (EGP) 現場換匯實戰 ❖</div>
+          <div class="section-header">
+            <div>
+              <h2 class="section-title">💵 美金 (USD) vs 埃鎊 (EGP) 現場換匯與付款實戰卡</h2>
+              <p class="section-desc">帶美金來開羅最該注意的 5 個省錢與防坑細節——付對幣別現場立刻少花 10–20%！</p>
+            </div>
+          </div>
+          <div class="fx-tips-grid" id="usd-egp-tips-grid"></div>
+        </div>
 
         <div class="mamluk-divider" aria-hidden="true">❖ 開羅防坑雷達 ❖</div>
 
@@ -554,12 +577,12 @@
         <button type="button" class="modal-close" id="close-rate-modal" aria-label="關閉">×</button>
       </div>
       <div class="form-group">
-        <label class="form-label" for="rate-twd-input">1 TWD (台幣) ＝ 多少 EGP (埃鎊)</label>
-        <input type="number" id="rate-twd-input" class="input-lg" step="0.01" min="0.1" value="1.60" />
+        <label class="form-label" for="rate-usd-input">1 USD (美金) ＝ 多少 EGP (埃鎊)</label>
+        <input type="number" id="rate-usd-input" class="input-lg" step="0.05" min="1" value="53.85" />
       </div>
       <div class="form-group">
-        <label class="form-label" for="rate-usd-input">1 USD (美金) ＝ 多少 EGP (埃鎊)</label>
-        <input type="number" id="rate-usd-input" class="input-lg" step="0.5" min="1" value="50.0" />
+        <label class="form-label" for="rate-twd-input">1 TWD (台幣) ＝ 多少 EGP (埃鎊)</label>
+        <input type="number" id="rate-twd-input" class="input-lg" step="0.01" min="0.1" value="1.63" />
       </div>
       <div style="display: flex; gap: 8px; justify-content: flex-end; margin-top: 18px;">
         <button type="button" class="btn btn-ghost btn-sm" id="reset-rates-btn">恢復 2026 基準</button>

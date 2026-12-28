@@ -50,9 +50,31 @@ export function convertFromEgp(amountEgp, currency = 'EGP', rates = DEFAULT_RATE
 }
 
 /**
+ * 匯率換算：將指定幣別金額換算回埃及鎊 (EGP)
+ */
+export function convertToEgp(amount, inputCurrency = 'EGP', rates = DEFAULT_RATES) {
+  const safeAmount = Math.max(0, Number(amount) || 0);
+  const egpPerTwd = Number(rates?.EGP_PER_TWD) > 0 ? Number(rates.EGP_PER_TWD) : DEFAULT_RATES.EGP_PER_TWD;
+  const egpPerUsd = Number(rates?.EGP_PER_USD) > 0 ? Number(rates.EGP_PER_USD) : DEFAULT_RATES.EGP_PER_USD;
+
+  if (inputCurrency === 'USD') {
+    return safeAmount * egpPerUsd;
+  }
+  if (inputCurrency === 'TWD') {
+    return safeAmount * egpPerTwd;
+  }
+  return safeAmount;
+}
+
+/**
  * 格式化價格顯示
  */
 export function formatPrice(amountEgp, currency = 'EGP', rates = DEFAULT_RATES) {
+  if (currency === 'DUAL') {
+    const egp = formatPrice(amountEgp, 'EGP', rates);
+    const usd = formatPrice(amountEgp, 'USD', rates);
+    return `${egp} (≈ ${usd})`;
+  }
   const value = convertFromEgp(amountEgp, currency, rates);
   if (currency === 'TWD') {
     return `NT$ ${Math.round(value).toLocaleString('en-US')}`;
@@ -70,6 +92,11 @@ export function formatPrice(amountEgp, currency = 'EGP', rates = DEFAULT_RATES) 
 export function formatPriceRange(minEgp, maxEgp, currency = 'EGP', rates = DEFAULT_RATES) {
   if (minEgp === 0 && maxEgp === 0) return '不建議購買';
   if (minEgp === maxEgp) return formatPrice(minEgp, currency, rates);
+  if (currency === 'DUAL') {
+    const egp = formatPriceRange(minEgp, maxEgp, 'EGP', rates);
+    const usd = formatPriceRange(minEgp, maxEgp, 'USD', rates);
+    return `${egp} (≈ ${usd})`;
+  }
   const vMin = convertFromEgp(minEgp, currency, rates);
   const vMax = convertFromEgp(maxEgp, currency, rates);
   if (currency === 'TWD') {
@@ -81,6 +108,102 @@ export function formatPriceRange(minEgp, maxEgp, currency = 'EGP', rates = DEFAU
     return `$${vMin.toFixed(dMin)}–$${vMax.toFixed(dMax)}`;
   }
   return `${Math.round(vMin).toLocaleString('en-US')}–${Math.round(vMax).toLocaleString('en-US')} EGP`;
+}
+
+/**
+ * 產出主／副雙行價格結構，供 DUAL（EGP + USD 並排）與單幣別 UI 渲染使用
+ */
+export function formatPriceParts(amountEgp, currency = 'DUAL', rates = DEFAULT_RATES) {
+  if (currency === 'DUAL') {
+    return {
+      primary: formatPrice(amountEgp, 'EGP', rates),
+      secondary: `≈ ${formatPrice(amountEgp, 'USD', rates)}`,
+    };
+  }
+  if (currency === 'USD') {
+    return {
+      primary: formatPrice(amountEgp, 'USD', rates),
+      secondary: `≈ ${formatPrice(amountEgp, 'EGP', rates)}`,
+    };
+  }
+  if (currency === 'TWD') {
+    return {
+      primary: formatPrice(amountEgp, 'TWD', rates),
+      secondary: `≈ ${formatPrice(amountEgp, 'EGP', rates)}`,
+    };
+  }
+  return {
+    primary: formatPrice(amountEgp, 'EGP', rates),
+    secondary: '',
+  };
+}
+
+/**
+ * 產出主／副雙行價格區間結構，供 DUAL（EGP + USD 並排）與單幣別 UI 渲染使用
+ */
+export function formatPriceRangeParts(minEgp, maxEgp, currency = 'DUAL', rates = DEFAULT_RATES) {
+  if (minEgp === 0 && maxEgp === 0) {
+    return { primary: '不建議購買', secondary: '' };
+  }
+  if (minEgp === maxEgp) {
+    return formatPriceParts(minEgp, currency, rates);
+  }
+  if (currency === 'DUAL') {
+    return {
+      primary: formatPriceRange(minEgp, maxEgp, 'EGP', rates),
+      secondary: `≈ ${formatPriceRange(minEgp, maxEgp, 'USD', rates)}`,
+    };
+  }
+  if (currency === 'USD') {
+    return {
+      primary: formatPriceRange(minEgp, maxEgp, 'USD', rates),
+      secondary: `≈ ${formatPriceRange(minEgp, maxEgp, 'EGP', rates)}`,
+    };
+  }
+  if (currency === 'TWD') {
+    return {
+      primary: formatPriceRange(minEgp, maxEgp, 'TWD', rates),
+      secondary: `≈ ${formatPriceRange(minEgp, maxEgp, 'EGP', rates)}`,
+    };
+  }
+  return {
+    primary: formatPriceRange(minEgp, maxEgp, 'EGP', rates),
+    secondary: '',
+  };
+}
+
+/**
+ * 取得商品建議付款幣別徽章設定
+ */
+export function getPayCurrencyMeta(bestPayCurrency) {
+  if (bestPayCurrency === 'EGP_STRICT') {
+    return {
+      code: 'EGP_STRICT',
+      label: '必付埃鎊 EGP',
+      shortLabel: '建議付 EGP',
+      badgeClass: 'pay-egp-strict',
+      icon: '💵',
+      defaultTip: '此品項單價較低或屬在地小攤，強烈建議準備小鈔埃鎊 (EGP) 付款，避免美金找零吃虧。',
+    };
+  }
+  if (bestPayCurrency === 'USD_OK') {
+    return {
+      code: 'USD_OK',
+      label: '可付 USD / EGP',
+      shortLabel: '可付 USD/EGP',
+      badgeClass: 'pay-usd-ok',
+      icon: '💱',
+      defaultTip: '高單價專賣店通常接受新鈔美金，但仍建議先確認換算匯率；付埃鎊現金往往再省 5–10%。',
+    };
+  }
+  return {
+    code: 'EGP',
+    label: '建議付埃鎊 EGP',
+    shortLabel: '建議付 EGP',
+    badgeClass: 'pay-egp',
+    icon: '💵',
+    defaultTip: '建議以埃鎊 (EGP) 現金結帳，可避開攤商自訂低匯率與整數進位加價。',
+  };
 }
 
 /**
@@ -458,11 +581,56 @@ export function exportChecklistMarkdown(checklistEntries, catalogItems, currency
 }
 
 /**
+ * 支援以 EGP 或 USD 輸入老闆開價的殺價實戰計算器
+ */
+export function calculateHaggleStrategyFromInput({
+  askingPrice,
+  inputCurrency = 'EGP',
+  zoneType = 'middle',
+  quantity = 1,
+  referenceItem = null,
+  rates = DEFAULT_RATES,
+}) {
+  const safeCurrency = inputCurrency === 'USD' ? 'USD' : 'EGP';
+  const rawAsk = Math.max(0, Number(askingPrice) || 0);
+  const convertedAskEgp =
+    safeCurrency === 'USD'
+      ? Math.round(convertToEgp(rawAsk, 'USD', rates))
+      : rawAsk;
+
+  const base = calculateHaggleStrategy({
+    askingPriceEgp: convertedAskEgp,
+    zoneType,
+    quantity,
+    referenceItem,
+  });
+
+  const vendorFxWarning =
+    safeCurrency === 'USD' && rawAsk > 0
+      ? `老闆喊價 $${rawAsk} USD（依參考匯率約 ${convertedAskEgp.toLocaleString('en-US')} EGP）。攤商收美金常壓低匯率或無條件進位多收 10–20%，建議改口以「埃鎊 (EGP)」議價並付埃鎊現金！`
+      : '';
+
+  return {
+    ...base,
+    inputCurrency: safeCurrency,
+    inputAskingPrice: rawAsk,
+    convertedAskEgp,
+    openingCounterUsd: formatPrice(base.openingCounter, 'USD', rates),
+    targetMinUsd: formatPrice(base.targetMin, 'USD', rates),
+    targetMaxUsd: formatPrice(base.targetMax, 'USD', rates),
+    walkAwayUsd: formatPrice(base.walkAway, 'USD', rates),
+    expectedSaveUsd: formatPrice(base.expectedSaveEgp, 'USD', rates),
+    vendorFxWarning,
+  };
+}
+
+/**
  * 產生「亮給老闆看」的反擊出價全螢幕大字卡資料（同時顯示東阿拉伯數字與西式 EGP 明確幣別）
  */
 export function buildCounterOfferCard(amountEgp, rates = DEFAULT_RATES) {
   const safe = Math.max(5, Math.round(Number(amountEgp) || 0));
   const eastern = encodeEasternArabic(safe);
+  const usdEquivalent = formatPrice(safe, 'USD', rates);
   return {
     amountEgp: safe,
     easternDigits: eastern,
@@ -470,7 +638,9 @@ export function buildCounterOfferCard(amountEgp, rates = DEFAULT_RATES) {
     chinese: `我願意付 ${safe.toLocaleString('en-US')} 埃及鎊（非美金）`,
     phonetic: `阿納・哈德法 ${safe.toLocaleString('en-US')} 吉內・馬斯里`,
     roman: `Ana hadfa' ${safe} Gineih Masri (EGP ONLY — NOT USD)`,
-    fxSummary: `${formatPrice(safe, 'TWD', rates)} · ${formatPrice(safe, 'USD', rates)}`,
+    usdEquivalent,
+    egpVsUsdNote: 'EGP ONLY · 付埃鎊現金避免攤商差匯率多收 10–20%',
+    fxSummary: `${usdEquivalent} · ${formatPrice(safe, 'TWD', rates)}`,
   };
 }
 

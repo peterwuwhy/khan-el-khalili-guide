@@ -1,22 +1,17 @@
 /**
- * 埃及哈利利市集採購全書 — 互動應用程式控制器 (v2 Street-Ready UX & Dual Bazaar Theme)
+ * 埃及哈利利市集採購全書 — 互動應用程式控制器 (v3 Dual USD+EGP & Photo Guide)
  */
 
-import {
-  DEFAULT_RATES,
-  CATEGORIES,
-  ITEMS,
-  ZONES,
-  HONEST_SHOPS,
-  SCAMS,
-  ARABIC_PHRASES,
-  PRESET_PACKS,
-} from './data.js';
+import * as DATA from './data.js';
 
 import {
+  convertToEgp,
   formatPrice,
   formatPriceRange,
-  calculateHaggleStrategy,
+  formatPriceParts,
+  formatPriceRangeParts,
+  getPayCurrencyMeta,
+  calculateHaggleStrategyFromInput,
   decodeEasternArabic,
   encodeEasternArabic,
   filterAndSortItems,
@@ -25,15 +20,31 @@ import {
   buildCounterOfferCard,
 } from './logic.js';
 
-const STORAGE_KEY = 'khan_el_khalili_guide_v2';
+const {
+  DEFAULT_RATES,
+  CATEGORIES,
+  ITEMS,
+  ZONES,
+  HONEST_SHOPS,
+  SCAMS,
+  ARABIC_PHRASES,
+  PRESET_PACKS,
+} = DATA;
+
+const USD_EGP_TIPS = Array.isArray(DATA.USD_EGP_TIPS) ? DATA.USD_EGP_TIPS : [];
+const BONUS_FINDS = Array.isArray(DATA.BONUS_FINDS) ? DATA.BONUS_FINDS : [];
+
+const STORAGE_KEY = 'khan_el_khalili_guide_v3';
 
 // ==================== Application State ====================
 const state = {
   theme: 'night', // 'night' (哈利利燈籠夜景) | 'day' (開羅白晝砂岩)
   heroCollapsed: false,
   activeTab: 'catalog',
-  currency: 'EGP', // 'EGP' | 'TWD' | 'USD'
+  currency: 'DUAL', // 'DUAL' (EGP+USD 預設) | 'EGP' | 'USD' | 'TWD'
   rates: { ...DEFAULT_RATES },
+  quickInputCurrency: 'EGP', // 'EGP' | 'USD'
+  quickAskRaw: 1000,
   quickAskEgp: 1000,
   catalog: {
     category: 'all',
@@ -44,6 +55,8 @@ const state = {
   },
   haggle: {
     itemId: '',
+    inputCurrency: 'EGP', // 'EGP' | 'USD'
+    rawAsk: 1200,
     askingPriceEgp: 1200,
     quantity: 1,
     zoneType: 'middle',
@@ -58,11 +71,20 @@ const state = {
 
 function loadState() {
   try {
-    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || localStorage.getItem('khan_el_khalili_guide_v1') || 'null');
+    const rawV3 = localStorage.getItem(STORAGE_KEY);
+    const saved = JSON.parse(
+      rawV3 ||
+      localStorage.getItem('khan_el_khalili_guide_v2') ||
+      localStorage.getItem('khan_el_khalili_guide_v1') ||
+      'null'
+    );
     if (!saved || typeof saved !== 'object') return;
     if (['night', 'day'].includes(saved.theme)) state.theme = saved.theme;
     if (typeof saved.heroCollapsed === 'boolean') state.heroCollapsed = saved.heroCollapsed;
-    if (['EGP', 'TWD', 'USD'].includes(saved.currency)) state.currency = saved.currency;
+    // Only restore saved currency from v3+ so upgraded travelers default to DUAL (EGP+USD)
+    if (rawV3 && ['DUAL', 'EGP', 'TWD', 'USD'].includes(saved.currency)) {
+      state.currency = saved.currency;
+    }
     if (['cards', 'table'].includes(saved.viewMode)) state.catalog.viewMode = saved.viewMode;
     if (saved.rates && saved.rates.EGP_PER_TWD > 0 && saved.rates.EGP_PER_USD > 0) {
       state.rates = { ...DEFAULT_RATES, ...saved.rates };
@@ -127,6 +149,24 @@ function fmt(egp) {
 
 function fmtRange(minEgp, maxEgp) {
   return formatPriceRange(minEgp, maxEgp, state.currency, state.rates);
+}
+
+function renderPartsHtml(parts) {
+  return `<span class="price-stack"><span class="price-main">${escapeHtml(parts.primary)}</span>${
+    parts.secondary ? `<span class="price-sub">${escapeHtml(parts.secondary)}</span>` : ''
+  }</span>`;
+}
+
+function fmtStack(egp) {
+  return renderPartsHtml(formatPriceParts(egp, state.currency, state.rates));
+}
+
+function fmtRangeStack(minEgp, maxEgp) {
+  return renderPartsHtml(formatPriceRangeParts(minEgp, maxEgp, state.currency, state.rates));
+}
+
+function getItemImage(item) {
+  return item?.image || `assets/items/${item.id}.jpg`;
 }
 
 function isInChecklist(itemId) {
@@ -206,22 +246,49 @@ function applyHeroCollapsed(collapsed) {
 // ==================== ⚡ Instant Street Command Bar ====================
 function initStreetCommandBar() {
   const quickInput = document.getElementById('quick-ask-input');
+  const sqCurButtons = document.querySelectorAll('[data-sq-cur]');
+
   if (quickInput) {
-    quickInput.value = state.quickAskEgp;
+    quickInput.value = state.quickAskRaw;
     quickInput.addEventListener('input', () => {
-      state.quickAskEgp = Math.max(0, Number(quickInput.value) || 0);
+      state.quickAskRaw = Math.max(0, Number(quickInput.value) || 0);
+      state.quickAskEgp = Math.round(
+        convertToEgp(state.quickAskRaw, state.quickInputCurrency, state.rates)
+      );
       renderStreetCommandBar();
     });
   }
 
+  sqCurButtons.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const nextCur = btn.dataset.sqCur === 'USD' ? 'USD' : 'EGP';
+      if (nextCur === state.quickInputCurrency) return;
+      if (nextCur === 'USD') {
+        const usdVal = state.quickAskEgp / state.rates.EGP_PER_USD;
+        state.quickAskRaw = usdVal >= 1 ? Math.round(usdVal * 10) / 10 : Math.round(usdVal * 100) / 100;
+      } else {
+        state.quickAskRaw = Math.round(convertToEgp(state.quickAskRaw, 'USD', state.rates));
+      }
+      state.quickInputCurrency = nextCur;
+      state.quickAskEgp = Math.round(
+        convertToEgp(state.quickAskRaw, state.quickInputCurrency, state.rates)
+      );
+      if (quickInput) quickInput.value = state.quickAskRaw;
+      sqCurButtons.forEach((b) => b.classList.toggle('active', b.dataset.sqCur === nextCur));
+      renderStreetCommandBar();
+    });
+  });
+
   document.getElementById('sq-flash-offer-btn')?.addEventListener('click', () => {
-    const res = calculateHaggleStrategy({
-      askingPriceEgp: state.quickAskEgp,
+    const res = calculateHaggleStrategyFromInput({
+      askingPrice: state.quickAskRaw,
+      inputCurrency: state.quickInputCurrency,
       zoneType: 'middle',
       quantity: 1,
+      rates: state.rates,
     });
     if (!res.valid) {
-      showToast('請先輸入老闆喊價 (EGP)');
+      showToast('請先輸入老闆喊價 (EGP 或 USD)');
       quickInput?.focus();
       return;
     }
@@ -230,6 +297,8 @@ function initStreetCommandBar() {
       badge: 'COUNTER-OFFER · 亮出首輪反擊價',
       arabic: card.arabic,
       bigEgp: `${card.amountEgp.toLocaleString('en-US')} EGP`,
+      usdSub: `≈ ${card.usdEquivalent} USD`,
+      egpWarn: 'EGP ONLY · NOT USD（付埃鎊防匯差）',
       chinese: card.chinese,
       phonetic: `${card.phonetic}（${card.fxSummary}）`,
       roman: card.roman,
@@ -279,24 +348,46 @@ function renderStreetCommandBar() {
   const openEl = document.getElementById('sq-open');
   const dealEl = document.getElementById('sq-deal');
   const stopEl = document.getElementById('sq-stop');
+  const fxHintEl = document.getElementById('quick-ask-fx-hint');
   if (!openEl || !dealEl || !stopEl) return;
 
-  const res = calculateHaggleStrategy({
-    askingPriceEgp: state.quickAskEgp,
+  // Re-sync EGP if rates were updated in settings modal
+  state.quickAskEgp = Math.round(
+    convertToEgp(state.quickAskRaw, state.quickInputCurrency, state.rates)
+  );
+
+  const res = calculateHaggleStrategyFromInput({
+    askingPrice: state.quickAskRaw,
+    inputCurrency: state.quickInputCurrency,
     zoneType: 'middle',
     quantity: 1,
+    rates: state.rates,
   });
 
   if (!res.valid) {
     openEl.textContent = '—';
     dealEl.textContent = '—';
     stopEl.textContent = '—';
+    if (fxHintEl) {
+      fxHintEl.textContent = '';
+      fxHintEl.classList.remove('is-usd-warn');
+    }
     return;
   }
 
-  openEl.textContent = fmt(res.openingCounter);
-  dealEl.textContent = fmtRange(res.targetMin, res.targetMax);
-  stopEl.textContent = fmt(res.walkAway);
+  openEl.innerHTML = fmtStack(res.openingCounter);
+  dealEl.innerHTML = fmtRangeStack(res.targetMin, res.targetMax);
+  stopEl.innerHTML = fmtStack(res.walkAway);
+
+  if (fxHintEl) {
+    if (state.quickInputCurrency === 'USD') {
+      fxHintEl.classList.add('is-usd-warn');
+      fxHintEl.innerHTML = `💱 <strong>$${escapeHtml(state.quickAskRaw)} USD ≈ ${res.convertedAskEgp.toLocaleString('en-US')} EGP</strong>（${escapeHtml(formatPrice(res.convertedAskEgp, 'TWD', state.rates))}）· 改付埃鎊通常省 5–15%，反擊先喊 <strong>${res.openingCounter.toLocaleString('en-US')} EGP (${escapeHtml(res.openingCounterUsd)})</strong>`;
+    } else {
+      fxHintEl.classList.remove('is-usd-warn');
+      fxHintEl.innerHTML = `換算：<strong>${res.convertedAskEgp.toLocaleString('en-US')} EGP</strong> ≈ <strong>${escapeHtml(formatPrice(res.convertedAskEgp, 'USD', state.rates))} USD</strong> · ${escapeHtml(formatPrice(res.convertedAskEgp, 'TWD', state.rates))}（預設中段區間）`;
+    }
+  }
 }
 
 // ==================== Navigation & Currency ====================
@@ -344,7 +435,8 @@ function setCurrency(currency) {
 function updateRateBadge() {
   const badge = document.getElementById('rate-badge-text');
   if (badge) {
-    badge.textContent = `1:${state.rates.EGP_PER_TWD.toFixed(2)}`;
+    const usdRate = Number(state.rates.EGP_PER_USD) || DEFAULT_RATES.EGP_PER_USD;
+    badge.textContent = `$1:${usdRate % 1 === 0 ? usdRate.toFixed(0) : usdRate.toFixed(1)}`;
   }
 }
 
@@ -352,6 +444,7 @@ function renderAllDynamicViews() {
   updateRateBadge();
   renderStreetCommandBar();
   renderCatalogGrid();
+  renderBonusFinds();
   renderHaggleOutput();
   renderDecoderOutput();
   renderChecklistPanel();
@@ -427,17 +520,25 @@ function renderCatalogGrid() {
             .map((item) => {
               const inList = isInChecklist(item.id);
               const isAvoid = item.tier === 'AVOID';
+              const payMeta = getPayCurrencyMeta(item.bestPayCurrency);
+              const imgSrc = getItemImage(item);
               return `
                 <tr class="${isAvoid ? 'is-avoid-row' : ''}">
                   <td>
-                    <button type="button" class="tbl-name-btn js-open-detail" data-id="${item.id}">
-                      <span>${escapeHtml(item.name)}</span>
-                      <span class="tbl-sub">${escapeHtml(item.unit)}</span>
+                    <button type="button" class="tbl-item-cell js-open-detail" data-id="${item.id}">
+                      <img src="${escapeHtml(imgSrc)}" alt="${escapeHtml(item.name)}" loading="lazy" class="tbl-thumb" width="48" height="36" />
+                      <span class="tbl-item-text">
+                        <span class="tbl-name">${escapeHtml(item.name)}</span>
+                        <span class="tbl-sub">
+                          ${escapeHtml(item.unit)}
+                          ${!isAvoid ? ` · <span class="tbl-pay-tag ${payMeta.badgeClass}">${escapeHtml(payMeta.shortLabel)}</span>` : ''}
+                        </span>
+                      </span>
                     </button>
                   </td>
                   <td><span class="tier-badge tier-${item.tier}">${escapeHtml(item.tierLabel)}</span></td>
-                  <td class="mono price-fair" style="white-space: nowrap; font-weight: 700;">${fmtRange(item.fairMinEgp, item.fairMaxEgp)}</td>
-                  <td class="mono price-ask" style="white-space: nowrap;">${fmt(item.touristAskEgp)}</td>
+                  <td class="mono price-fair" style="white-space: nowrap;">${fmtRangeStack(item.fairMinEgp, item.fairMaxEgp)}</td>
+                  <td class="mono price-ask" style="white-space: nowrap;">${fmtStack(item.touristAskEgp)}</td>
                   <td style="text-align: right; white-space: nowrap;">
                     <button type="button" class="btn btn-ghost btn-sm js-open-detail" data-id="${item.id}">驗貨</button>
                     ${
@@ -452,12 +553,14 @@ function renderCatalogGrid() {
         </tbody>
       </table>`;
   } else {
-    // Rich Bazaar Card View
+    // Rich Bazaar Card View with 4:3 Dedicated Photos + Payment Badge + Dual EGP/USD
     grid.className = 'item-grid';
     grid.innerHTML = list
       .map((item) => {
         const inList = isInChecklist(item.id);
         const isAvoid = item.tier === 'AVOID';
+        const payMeta = getPayCurrencyMeta(item.bestPayCurrency);
+        const imgSrc = getItemImage(item);
         const maxBar = Math.max(item.touristAskEgp, item.fairMaxEgp, 1);
         const leftPct = Math.min(92, Math.round((item.fairMinEgp / maxBar) * 100));
         const widthPct = Math.max(
@@ -474,69 +577,80 @@ function renderCatalogGrid() {
 
         return `
           <article class="item-card ${isAvoid ? 'is-avoid' : ''}" data-item-id="${item.id}">
-            <div class="item-card-head">
-              <div>
-                <h3 class="item-title">${escapeHtml(item.name)}</h3>
-                <p class="item-subtitle">
-                  <span>${escapeHtml(item.enName)}</span>
-                  <span class="arabic-text" style="color: var(--accent-nile); font-size: 14px;">${escapeHtml(item.arabic)}</span>
-                </p>
-              </div>
-              <span class="tier-badge tier-${item.tier}">${escapeHtml(item.tierLabel)}</span>
-            </div>
-
-            <div class="price-ledger">
-              <div class="price-ledger-row">
-                <div class="price-col">
-                  <span class="price-col-label">${isAvoid ? '建議花費' : '地板神價'}</span>
-                  <span class="price-col-val price-floor">${isAvoid ? '0' : fmt(item.floorEgp)}</span>
-                </div>
-                <div class="price-col">
-                  <span class="price-col-label">${isAvoid ? '僅當擺飾上限' : '理想成交價'}</span>
-                  <span class="price-col-val price-fair">${fmtRange(item.fairMinEgp, item.fairMaxEgp)}</span>
-                </div>
-                <div class="price-col">
-                  <span class="price-col-label">常見觀光開價</span>
-                  <span class="price-col-val price-ask">${fmt(item.touristAskEgp)}</span>
-                </div>
-              </div>
-              ${
-                !isAvoid
-                  ? `<div class="price-bar-track" aria-hidden="true">
-                       <div class="price-bar-sweet" style="left: ${leftPct}%; width: ${widthPct}%;"></div>
-                     </div>`
-                  : ''
-              }
-              <p class="price-unit-note">
-                <span>計價：${escapeHtml(item.unit)}</span>
-                ${
-                  !isAvoid
-                    ? `<span class="mono" style="color: var(--accent-olive); font-weight: 700;">
-                         <span class="arabic-text" style="color: var(--ink-muted); font-weight: 400; margin-right: 4px;">${easternHint}</span>
-                         ${savePct > 15 ? `省~${savePct}%` : ''}
-                       </span>`
-                    : ''
-                }
-              </p>
-            </div>
-
-            <p class="item-preview-check"><strong>鑑別重點：</strong>${escapeHtml(item.qualityChecks[0])}</p>
-
-            <div class="item-tags">
-              ${item.tags.map((t) => `<span class="tag">${escapeHtml(t)}</span>`).join('')}
-            </div>
-
-            <div class="item-card-actions">
-              <button type="button" class="btn btn-secondary btn-sm js-open-detail" data-id="${item.id}">
-                真假檢驗 ＆ 攻略
-              </button>
+            <div class="item-card-media js-open-detail" data-id="${item.id}" role="button" tabindex="0" aria-label="查看 ${escapeHtml(item.name)} 實拍與真假檢驗" style="cursor: pointer;">
+              <img src="${escapeHtml(imgSrc)}" alt="${escapeHtml(item.name)}" loading="lazy" class="item-card-img" />
+              <span class="tier-badge tier-${item.tier} item-media-tier">${escapeHtml(item.tierLabel)}</span>
               ${
                 isAvoid
-                  ? `<button type="button" class="btn btn-danger-ghost btn-sm js-open-detail" data-id="${item.id}">查看避雷原因</button>`
-                  : `<button type="button" class="btn ${inList ? 'btn-olive' : 'btn-primary'} btn-sm js-toggle-list" data-id="${item.id}">
-                       ${inList ? '✓ 已在清單 (+1)' : '＋ 加入清單'}
-                     </button>`
+                  ? `<span class="pay-badge pay-avoid">⛔ 勿購避雷</span>`
+                  : `<span class="pay-badge ${payMeta.badgeClass}">${payMeta.icon} ${escapeHtml(payMeta.shortLabel)}</span>`
               }
+            </div>
+
+            <div class="item-card-body">
+              <div class="item-card-head">
+                <div style="min-width: 0;">
+                  <h3 class="item-title">${escapeHtml(item.name)}</h3>
+                  <p class="item-subtitle">
+                    <span>${escapeHtml(item.enName)}</span>
+                    <span class="arabic-text" style="color: var(--accent-nile); font-size: 14px;">${escapeHtml(item.arabic)}</span>
+                  </p>
+                </div>
+              </div>
+
+              <div class="price-ledger">
+                <div class="price-ledger-row">
+                  <div class="price-col">
+                    <span class="price-col-label">${isAvoid ? '建議花費' : '地板神價'}</span>
+                    <span class="price-col-val price-floor">${isAvoid ? '0' : fmtStack(item.floorEgp)}</span>
+                  </div>
+                  <div class="price-col">
+                    <span class="price-col-label">${isAvoid ? '僅當擺飾上限' : '理想成交價'}</span>
+                    <span class="price-col-val price-fair">${fmtRangeStack(item.fairMinEgp, item.fairMaxEgp)}</span>
+                  </div>
+                  <div class="price-col">
+                    <span class="price-col-label">常見觀光開價</span>
+                    <span class="price-col-val price-ask">${fmtStack(item.touristAskEgp)}</span>
+                  </div>
+                </div>
+                ${
+                  !isAvoid
+                    ? `<div class="price-bar-track" aria-hidden="true">
+                         <div class="price-bar-sweet" style="left: ${leftPct}%; width: ${widthPct}%;"></div>
+                       </div>`
+                    : ''
+                }
+                <p class="price-unit-note">
+                  <span>計價：${escapeHtml(item.unit)}</span>
+                  ${
+                    !isAvoid
+                      ? `<span class="mono" style="color: var(--accent-olive); font-weight: 700;">
+                           <span class="arabic-text" style="color: var(--ink-muted); font-weight: 400; margin-right: 4px;">${easternHint}</span>
+                           ${savePct > 15 ? `省~${savePct}%` : ''}
+                         </span>`
+                      : ''
+                  }
+                </p>
+              </div>
+
+              <p class="item-preview-check"><strong>鑑別重點：</strong>${escapeHtml(item.qualityChecks[0])}</p>
+
+              <div class="item-tags">
+                ${item.tags.map((t) => `<span class="tag">${escapeHtml(t)}</span>`).join('')}
+              </div>
+
+              <div class="item-card-actions">
+                <button type="button" class="btn btn-secondary btn-sm js-open-detail" data-id="${item.id}">
+                  真假檢驗 ＆ 付款建議
+                </button>
+                ${
+                  isAvoid
+                    ? `<button type="button" class="btn btn-danger-ghost btn-sm js-open-detail" data-id="${item.id}">查看避雷原因</button>`
+                    : `<button type="button" class="btn ${inList ? 'btn-olive' : 'btn-primary'} btn-sm js-toggle-list" data-id="${item.id}">
+                         ${inList ? '✓ 已在清單 (+1)' : '＋ 加入清單'}
+                       </button>`
+                }
+              </div>
             </div>
           </article>`;
       })
@@ -545,6 +659,14 @@ function renderCatalogGrid() {
 
   grid.querySelectorAll('.js-open-detail').forEach((btn) => {
     btn.addEventListener('click', () => openItemModal(btn.dataset.id));
+    if (btn.getAttribute('role') === 'button') {
+      btn.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          openItemModal(btn.dataset.id);
+        }
+      });
+    }
   });
 
   grid.querySelectorAll('.js-toggle-list').forEach((btn) => {
@@ -556,6 +678,50 @@ function renderCatalogGrid() {
   });
 }
 
+// Bonus Finds (行家加碼順路買) — rendered cleanly without extra image dependencies
+function renderBonusFinds() {
+  const section = document.getElementById('bonus-finds-section');
+  if (!section) return;
+  if (!BONUS_FINDS.length) {
+    section.hidden = true;
+    section.innerHTML = '';
+    return;
+  }
+
+  section.hidden = false;
+  section.innerHTML = `
+    <div class="bonus-head">
+      <h3>✦ 行家加碼順路買</h3>
+      <p>不在 30 項主圖鑑內、但現場遇到非常值得順手帶回的開羅好物</p>
+    </div>
+    <div class="bonus-grid">
+      ${BONUS_FINDS.map((b) => {
+        if (typeof b === 'string') {
+          return `<article class="bonus-card"><p>${escapeHtml(b)}</p></article>`;
+        }
+        const title = b.name || b.title || '加碼好物';
+        const enName = b.enName || '';
+        const payMeta = b.bestPayCurrency ? getPayCurrencyMeta(b.bestPayCurrency) : null;
+        const priceEgp = b.priceRangeEgp || b.priceRange || b.price || '';
+        const priceUsd = b.priceRangeUsd || '';
+        const spot = b.bestSpot || b.location || '';
+        const note = b.tip || b.note || b.why || b.description || '';
+        return `
+          <article class="bonus-card">
+            <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 6px;">
+              <h4>${escapeHtml(title)}</h4>
+              ${payMeta ? `<span class="tbl-pay-tag ${payMeta.badgeClass}">${escapeHtml(payMeta.shortLabel)}</span>` : ''}
+            </div>
+            ${enName ? `<p style="font-size: 11px; color: var(--ink-muted); margin-top: -2px;">${escapeHtml(enName)}</p>` : ''}
+            ${priceEgp || priceUsd ? `<div class="bonus-card-price">${escapeHtml(priceEgp)}${priceUsd ? ` <span style="opacity: 0.8; font-weight: 500;">(≈ ${escapeHtml(priceUsd)})</span>` : ''}</div>` : ''}
+            ${spot ? `<p style="color: var(--ink-muted);">📍 ${escapeHtml(spot)}</p>` : ''}
+            ${note ? `<p>${escapeHtml(note)}</p>` : ''}
+          </article>`;
+      }).join('')}
+    </div>
+  `;
+}
+
 // Item Quality Inspection Modal
 function openItemModal(itemId) {
   const item = ITEMS.find((i) => i.id === itemId);
@@ -564,11 +730,20 @@ function openItemModal(itemId) {
   const content = document.getElementById('item-modal-content');
   const zone = ZONES.find((z) => z.id === item.zoneId);
   const isAvoid = item.tier === 'AVOID';
+  const payMeta = getPayCurrencyMeta(item.bestPayCurrency);
+  const imgSrc = getItemImage(item);
+  const payTipText = item.payTip || payMeta.defaultTip;
+  const calloutClass =
+    payMeta.code === 'EGP_STRICT'
+      ? 'is-egp-strict'
+      : payMeta.code === 'EGP'
+        ? 'is-egp'
+        : '';
 
   content.innerHTML = `
     <div class="modal-header">
-      <div>
-        <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 6px;">
+      <div style="min-width: 0;">
+        <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 7px; margin-bottom: 6px;">
           <span class="tier-badge tier-${item.tier}">${escapeHtml(item.tierLabel)}</span>
           ${zone ? `<span class="tag">${escapeHtml(zone.code)} · ${escapeHtml(zone.name)}</span>` : ''}
         </div>
@@ -580,26 +755,47 @@ function openItemModal(itemId) {
       <button type="button" class="modal-close" id="close-item-modal" aria-label="關閉">×</button>
     </div>
 
-    <div class="price-ledger" style="margin-bottom: 16px;">
+    <div class="modal-photo-wrap">
+      <img src="${escapeHtml(imgSrc)}" alt="${escapeHtml(item.name)}" class="modal-photo-img" />
+      ${
+        isAvoid
+          ? `<span class="pay-badge pay-avoid">⛔ 建議勿購</span>`
+          : `<span class="pay-badge ${payMeta.badgeClass}">${payMeta.icon} ${escapeHtml(payMeta.label)}</span>`
+      }
+    </div>
+
+    <div class="price-ledger" style="margin-bottom: 14px;">
       <div class="price-ledger-row">
         <div class="price-col">
           <span class="price-col-label">地板神價</span>
-          <span class="price-col-val price-floor">${isAvoid ? '不建議買' : fmt(item.floorEgp)}</span>
+          <span class="price-col-val price-floor">${isAvoid ? '不建議買' : fmtStack(item.floorEgp)}</span>
         </div>
         <div class="price-col">
           <span class="price-col-label">理想成交價</span>
-          <span class="price-col-val price-fair">${fmtRange(item.fairMinEgp, item.fairMaxEgp)}</span>
+          <span class="price-col-val price-fair">${fmtRangeStack(item.fairMinEgp, item.fairMaxEgp)}</span>
         </div>
         <div class="price-col">
           <span class="price-col-label">常見開價</span>
-          <span class="price-col-val price-ask">${fmt(item.touristAskEgp)}</span>
+          <span class="price-col-val price-ask">${fmtStack(item.touristAskEgp)}</span>
         </div>
       </div>
       <p class="price-unit-note">
         <span>單位：${escapeHtml(item.unit)}</span>
-        <span class="mono">EGP 原價：${item.fairMinEgp}–${item.fairMaxEgp} EGP</span>
+        <span class="mono">約 ${escapeHtml(formatPriceRange(item.fairMinEgp, item.fairMaxEgp, 'TWD', state.rates))}</span>
       </p>
     </div>
+
+    ${
+      !isAvoid
+        ? `<div class="modal-pay-callout ${calloutClass}">
+             <div class="modal-pay-callout-head">
+               <span>💵 美金 vs 埃鎊付款建議</span>
+               <span class="pay-badge ${payMeta.badgeClass}">${payMeta.icon} ${escapeHtml(payMeta.label)}</span>
+             </div>
+             <p>${escapeHtml(payTipText)}</p>
+           </div>`
+        : ''
+    }
 
     <div class="modal-section">
       <h4>現場真假 ＆ 品質檢驗勾選表（買前逐項打勾！）</h4>
@@ -659,6 +855,8 @@ function openItemModal(itemId) {
 
   document.getElementById('modal-send-haggle')?.addEventListener('click', () => {
     state.haggle.itemId = item.id;
+    state.haggle.inputCurrency = 'EGP';
+    state.haggle.rawAsk = item.touristAskEgp;
     state.haggle.askingPriceEgp = item.touristAskEgp;
     state.haggle.quantity = 1;
     state.haggle.zoneType = item.zoneId === 'gold' ? 'gold' : item.zoneId === 'alazhar' ? 'deep' : 'middle';
@@ -680,6 +878,8 @@ function openItemModal(itemId) {
       badge: `TARGET OFFER · ${item.name}`,
       arabic: card.arabic,
       bigEgp: `${card.amountEgp.toLocaleString('en-US')} EGP`,
+      usdSub: `≈ ${card.usdEquivalent} USD`,
+      egpWarn: 'EGP ONLY · NOT USD（付埃鎊防匯差）',
       chinese: card.chinese,
       phonetic: `${card.phonetic}（${card.fxSummary}）`,
       roman: card.roman,
@@ -702,6 +902,36 @@ function closeItemModal() {
 }
 
 // ==================== Panel 2: Live Haggling Calculator ====================
+function renderHaggleQuickAskButtons() {
+  const row = document.getElementById('haggle-quick-ask-row');
+  if (!row) return;
+  const presets =
+    state.haggle.inputCurrency === 'USD'
+      ? [5, 10, 20, 35, 50, 100]
+      : [200, 500, 800, 1200, 2000, 3500];
+
+  row.innerHTML = presets
+    .map(
+      (n) =>
+        `<button type="button" class="quick-num-btn" data-ask="${n}">${
+          state.haggle.inputCurrency === 'USD' ? `$${n}` : n.toLocaleString('en-US')
+        }</button>`
+    )
+    .join('');
+
+  row.querySelectorAll('.quick-num-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      state.haggle.rawAsk = Number(btn.dataset.ask);
+      state.haggle.askingPriceEgp = Math.round(
+        convertToEgp(state.haggle.rawAsk, state.haggle.inputCurrency, state.rates)
+      );
+      const askInput = document.getElementById('haggle-ask-input');
+      if (askInput) askInput.value = state.haggle.rawAsk;
+      renderHaggleOutput();
+    });
+  });
+}
+
 function initHagglePanel() {
   const select = document.getElementById('haggle-item-select');
   if (select) {
@@ -709,7 +939,7 @@ function initHagglePanel() {
       `<option value="">— 通用計算（不限定特定商品）—</option>` +
       ITEMS.map(
         (i) =>
-          `<option value="${i.id}">${escapeHtml(i.name)}（行情 ${i.fairMinEgp}–${i.fairMaxEgp} EGP）</option>`
+          `<option value="${i.id}">${escapeHtml(i.name)}（行情 ${i.fairMinEgp}–${i.fairMaxEgp} EGP / ${escapeHtml(formatPriceRange(i.fairMinEgp, i.fairMaxEgp, 'USD', state.rates))}）</option>`
       ).join('');
 
     select.addEventListener('change', () => {
@@ -717,7 +947,12 @@ function initHagglePanel() {
       const found = ITEMS.find((i) => i.id === select.value);
       if (found && found.touristAskEgp > 0) {
         state.haggle.askingPriceEgp = found.touristAskEgp;
-        document.getElementById('haggle-ask-input').value = found.touristAskEgp;
+        state.haggle.rawAsk =
+          state.haggle.inputCurrency === 'USD'
+            ? Math.round((found.touristAskEgp / state.rates.EGP_PER_USD) * 10) / 10
+            : found.touristAskEgp;
+        const askInput = document.getElementById('haggle-ask-input');
+        if (askInput) askInput.value = state.haggle.rawAsk;
       }
       renderHaggleOutput();
     });
@@ -726,18 +961,34 @@ function initHagglePanel() {
   const askInput = document.getElementById('haggle-ask-input');
   if (askInput) {
     askInput.addEventListener('input', () => {
-      state.haggle.askingPriceEgp = Number(askInput.value) || 0;
+      state.haggle.rawAsk = Math.max(0, Number(askInput.value) || 0);
+      state.haggle.askingPriceEgp = Math.round(
+        convertToEgp(state.haggle.rawAsk, state.haggle.inputCurrency, state.rates)
+      );
       renderHaggleOutput();
     });
   }
 
-  document.querySelectorAll('.quick-num-btn').forEach((btn) => {
+  const curButtons = document.querySelectorAll('[data-haggle-cur]');
+  curButtons.forEach((btn) => {
     btn.addEventListener('click', () => {
-      state.haggle.askingPriceEgp = Number(btn.dataset.ask);
-      document.getElementById('haggle-ask-input').value = state.haggle.askingPriceEgp;
-      renderHaggleOutput();
+      const nextCur = btn.dataset.haggleCur === 'USD' ? 'USD' : 'EGP';
+      if (nextCur === state.haggle.inputCurrency) return;
+      if (nextCur === 'USD') {
+        const usdVal = state.haggle.askingPriceEgp / state.rates.EGP_PER_USD;
+        state.haggle.rawAsk = usdVal >= 1 ? Math.round(usdVal * 10) / 10 : Math.round(usdVal * 100) / 100;
+      } else {
+        state.haggle.rawAsk = Math.round(convertToEgp(state.haggle.rawAsk, 'USD', state.rates));
+      }
+      state.haggle.inputCurrency = nextCur;
+      state.haggle.askingPriceEgp = Math.round(
+        convertToEgp(state.haggle.rawAsk, state.haggle.inputCurrency, state.rates)
+      );
+      syncHaggleInputsFromState();
     });
   });
+
+  renderHaggleQuickAskButtons();
 
   const qtyInput = document.getElementById('haggle-qty-input');
   if (qtyInput) {
@@ -762,31 +1013,53 @@ function syncHaggleInputsFromState() {
   const select = document.getElementById('haggle-item-select');
   const askInput = document.getElementById('haggle-ask-input');
   const qtyInput = document.getElementById('haggle-qty-input');
+  const unitLabel = document.getElementById('haggle-ask-unit-label');
+
   if (select) select.value = state.haggle.itemId;
-  if (askInput) askInput.value = state.haggle.askingPriceEgp;
+  if (askInput) askInput.value = state.haggle.rawAsk;
   if (qtyInput) qtyInput.value = state.haggle.quantity;
+  if (unitLabel) {
+    unitLabel.textContent = state.haggle.inputCurrency === 'USD' ? 'USD 美金' : 'EGP 埃及鎊';
+  }
+  document.querySelectorAll('[data-haggle-cur]').forEach((b) => {
+    b.classList.toggle('active', b.dataset.haggleCur === state.haggle.inputCurrency);
+  });
   document.querySelectorAll('#haggle-zone-grid .zone-radio-btn').forEach((b) => {
     b.classList.toggle('active', b.dataset.zone === state.haggle.zoneType);
   });
+  renderHaggleQuickAskButtons();
   renderHaggleOutput();
 }
 
 function renderHaggleOutput() {
   const container = document.getElementById('haggle-result-container');
   const fxHint = document.getElementById('haggle-ask-fx');
+  const unitLabel = document.getElementById('haggle-ask-unit-label');
   if (!container) return;
 
-  const ask = state.haggle.askingPriceEgp;
+  if (unitLabel) {
+    unitLabel.textContent = state.haggle.inputCurrency === 'USD' ? 'USD 美金' : 'EGP 埃及鎊';
+  }
+
+  state.haggle.askingPriceEgp = Math.round(
+    convertToEgp(state.haggle.rawAsk, state.haggle.inputCurrency, state.rates)
+  );
+  const askEgp = state.haggle.askingPriceEgp;
   if (fxHint) {
-    fxHint.textContent = `≈ ${formatPrice(ask, 'TWD', state.rates)} / ${formatPrice(ask, 'USD', state.rates)}`;
+    fxHint.textContent =
+      state.haggle.inputCurrency === 'USD'
+        ? `真實換算 ≈ ${askEgp.toLocaleString('en-US')} EGP · ${formatPrice(askEgp, 'TWD', state.rates)}`
+        : `≈ ${formatPrice(askEgp, 'USD', state.rates)} USD · ${formatPrice(askEgp, 'TWD', state.rates)}`;
   }
 
   const refItem = ITEMS.find((i) => i.id === state.haggle.itemId) || null;
-  const result = calculateHaggleStrategy({
-    askingPriceEgp: ask,
+  const result = calculateHaggleStrategyFromInput({
+    askingPrice: state.haggle.rawAsk,
+    inputCurrency: state.haggle.inputCurrency,
     zoneType: state.haggle.zoneType,
     quantity: state.haggle.quantity,
     referenceItem: refItem,
+    rates: state.rates,
   });
 
   if (!result.valid) {
@@ -802,6 +1075,13 @@ function renderHaggleOutput() {
       : '';
 
   container.innerHTML = `
+    ${
+      result.vendorFxWarning
+        ? `<div class="haggle-alert alert-steal" style="margin-bottom: 10px;">
+             <strong>💱 美金開價提醒：</strong>${escapeHtml(result.vendorFxWarning)}
+           </div>`
+        : ''
+    }
     <div class="haggle-alert ${alertClass}">
       ${escapeHtml(result.alertMessage)}
       ${result.bundleDiscountPct > 0 ? `<br/><strong>多件打包加成：</strong>一次買 ${state.haggle.quantity} 件，已自動額外壓低 ${result.bundleDiscountPct}% 目標價！` : ''}
@@ -810,18 +1090,18 @@ function renderHaggleOutput() {
     <div class="haggle-metrics">
       <div class="metric-tile">
         <span class="metric-tile-label">① 首輪反擊喊價</span>
-        <span class="metric-tile-main">${result.openingCounter.toLocaleString()} EGP</span>
-        <span class="metric-tile-sub">${formatPrice(result.openingCounter, 'TWD', state.rates)} · ${formatPrice(result.openingCounter, 'USD', state.rates)}</span>
+        <span class="metric-tile-main">${result.openingCounter.toLocaleString('en-US')} EGP</span>
+        <span class="metric-tile-sub">≈ ${escapeHtml(result.openingCounterUsd)} USD · ${escapeHtml(formatPrice(result.openingCounter, 'TWD', state.rates))}</span>
       </div>
       <div class="metric-tile highlight">
         <span class="metric-tile-label">② 理想成交區間</span>
-        <span class="metric-tile-main">${result.targetMin.toLocaleString()}–${result.targetMax.toLocaleString()}</span>
-        <span class="metric-tile-sub">${formatPriceRange(result.targetMin, result.targetMax, 'TWD', state.rates)}</span>
+        <span class="metric-tile-main">${result.targetMin.toLocaleString('en-US')}–${result.targetMax.toLocaleString('en-US')} EGP</span>
+        <span class="metric-tile-sub">≈ ${escapeHtml(formatPriceRange(result.targetMin, result.targetMax, 'USD', state.rates))} USD · ${escapeHtml(formatPriceRange(result.targetMin, result.targetMax, 'TWD', state.rates))}</span>
       </div>
       <div class="metric-tile">
         <span class="metric-tile-label">③ 轉身止損紅線</span>
-        <span class="metric-tile-main" style="color: var(--accent-terracotta);">${result.walkAway.toLocaleString()} EGP</span>
-        <span class="metric-tile-sub">預估省下 ${result.expectedSavePct}% (${formatPrice(result.expectedSaveEgp, 'TWD', state.rates)})</span>
+        <span class="metric-tile-main" style="color: var(--accent-terracotta);">${result.walkAway.toLocaleString('en-US')} EGP</span>
+        <span class="metric-tile-sub">≈ ${escapeHtml(result.walkAwayUsd)} USD · 省 ${result.expectedSavePct}% (${escapeHtml(result.expectedSaveUsd)})</span>
       </div>
     </div>
 
@@ -834,7 +1114,7 @@ function renderHaggleOutput() {
             <div>
               <h4>
                 <span>${escapeHtml(s.title)}</span>
-                <span class="step-cue">${escapeHtml(s.cue)}</span>
+                <span class="step-cue">${escapeHtml(s.cue)} (≈ ${escapeHtml(formatPrice(s.priceEgp, 'USD', state.rates))})</span>
               </h4>
               <p>${escapeHtml(s.action)}</p>
               <div class="step-arabic-bar">
@@ -849,7 +1129,7 @@ function renderHaggleOutput() {
 
     <div style="margin-top: 15px; display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end;">
       <button type="button" class="btn btn-olive btn-sm" id="record-deal-btn">
-        成交了！以目標價 (${result.targetMax} EGP) 記帳至清單
+        成交了！以目標價 (${result.targetMax.toLocaleString('en-US')} EGP / ≈ ${escapeHtml(result.targetMaxUsd)}) 記帳至清單
       </button>
     </div>
   `;
@@ -857,10 +1137,13 @@ function renderHaggleOutput() {
   container.querySelectorAll('.js-show-step-ar').forEach((btn) => {
     btn.addEventListener('click', () => {
       const egp = Number(btn.dataset.egp) || 0;
+      const usdText = egp > 0 ? `≈ ${formatPrice(egp, 'USD', state.rates)} USD` : '';
       openVendorCard({
         badge: 'SHOW TO VENDOR · EGP ONLY',
         arabic: btn.dataset.ar,
         bigEgp: egp > 0 ? `${egp.toLocaleString('en-US')} EGP` : '',
+        usdSub: usdText,
+        egpWarn: 'EGP ONLY · NOT USD（付埃鎊現金防匯差）',
         chinese: btn.dataset.zh,
         phonetic: '確認幣別為埃鎊 (Gineih Masri · NOT USD)',
       });
@@ -997,6 +1280,37 @@ function renderHonestShopsAndScams() {
     ).join('');
   }
 
+  const fxTipsWrapper = document.getElementById('usd-egp-tips-wrapper');
+  const fxTipsGrid = document.getElementById('usd-egp-tips-grid');
+  if (fxTipsGrid) {
+    if (!USD_EGP_TIPS.length) {
+      if (fxTipsWrapper) fxTipsWrapper.hidden = true;
+    } else {
+      if (fxTipsWrapper) fxTipsWrapper.hidden = false;
+      fxTipsGrid.innerHTML = USD_EGP_TIPS.map((t, idx) => {
+        if (typeof t === 'string') {
+          return `
+            <article class="fx-tip-card">
+              <div class="fx-tip-head">
+                <span class="fx-tip-num">${idx + 1}</span>
+                <h4>換匯與付款重點 #${idx + 1}</h4>
+              </div>
+              <p>${escapeHtml(t)}</p>
+            </article>`;
+        }
+        return `
+          <article class="fx-tip-card">
+            <div class="fx-tip-head">
+              <span class="fx-tip-num">${idx + 1}</span>
+              <h4>${escapeHtml(t.title || `重點 #${idx + 1}`)}</h4>
+            </div>
+            <p>${escapeHtml(t.detail || t.tip || t.description || '')}</p>
+            ${t.badge ? `<span class="fx-tip-badge">${escapeHtml(t.badge)}</span>` : ''}
+          </article>`;
+      }).join('');
+    }
+  }
+
   const scamsGrid = document.getElementById('scams-grid');
   if (scamsGrid) {
     scamsGrid.innerHTML = SCAMS.map(
@@ -1069,6 +1383,8 @@ function initArabicPanel() {
   document.getElementById('decoder-send-haggle')?.addEventListener('click', () => {
     const decoded = decodeEasternArabic(state.decoderDigits);
     if (decoded.value > 0) {
+      state.haggle.inputCurrency = 'EGP';
+      state.haggle.rawAsk = decoded.value;
       state.haggle.askingPriceEgp = decoded.value;
       state.haggle.zoneType = 'deep';
       syncHaggleInputsFromState();
@@ -1123,7 +1439,7 @@ function renderDecoderOutput() {
   const decoded = decodeEasternArabic(state.decoderDigits);
   arOut.textContent = state.decoderDigits || '٠';
   egpOut.textContent = `${decoded.value.toLocaleString('en-US')} EGP`;
-  fxOut.textContent = `≈ ${formatPrice(decoded.value, 'TWD', state.rates)} · ${formatPrice(decoded.value, 'USD', state.rates)}`;
+  fxOut.textContent = `≈ ${formatPrice(decoded.value, 'USD', state.rates)} USD · ${formatPrice(decoded.value, 'TWD', state.rates)}`;
 }
 
 function speakArabic(text) {
@@ -1139,13 +1455,30 @@ function speakArabic(text) {
   showToast('正在朗讀開羅阿語發音...');
 }
 
-function openVendorCard({ badge = 'SHOW TO VENDOR · 亮給老闆看', arabic, bigEgp = '', chinese, phonetic, roman = '' }) {
+function openVendorCard({
+  badge = 'SHOW TO VENDOR · 亮給老闆看',
+  arabic,
+  bigEgp = '',
+  usdSub = '',
+  egpWarn = '',
+  chinese,
+  phonetic,
+  roman = '',
+}) {
   const modal = document.getElementById('vendor-modal');
   const content = document.getElementById('vendor-modal-content');
   content.innerHTML = `
     <span class="vendor-card-badge">${escapeHtml(badge)}</span>
     <div class="vendor-card-ar">${escapeHtml(arabic)}</div>
     ${bigEgp ? `<div class="vendor-card-big-egp">${escapeHtml(bigEgp)}</div>` : ''}
+    ${
+      usdSub || egpWarn
+        ? `<div style="display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-bottom: 10px;">
+             ${usdSub ? `<span class="vendor-card-usd-sub">${escapeHtml(usdSub)}</span>` : ''}
+             ${egpWarn ? `<span class="vendor-card-egp-warn">⚠ ${escapeHtml(egpWarn)}</span>` : ''}
+           </div>`
+        : ''
+    }
     <p class="vendor-card-zh">${escapeHtml(chinese)}</p>
     <p class="vendor-card-phonetic">${escapeHtml(phonetic)}${roman ? `<br/>${escapeHtml(roman)}` : ''}</p>
     <div style="display: flex; gap: 10px; justify-content: center; flex-wrap: wrap;">
@@ -1456,7 +1789,7 @@ function initRateModal() {
       saveState();
       renderAllDynamicViews();
       modal.classList.remove('open');
-      showToast(`已套用匯率：1 TWD = ${twd} EGP`);
+      showToast(`已套用匯率：1 USD = ${usd} EGP · 1 TWD = ${twd} EGP`);
     }
   });
 }

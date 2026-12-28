@@ -1,4 +1,4 @@
-const CACHE_NAME = 'khan-el-khalili-guide-v3';
+const CACHE_NAME = 'khan-el-khalili-guide-v4';
 const ASSETS = [
   './',
   './index.html',
@@ -27,9 +27,35 @@ self.addEventListener('activate', (event) => {
   );
 });
 
-// Network-first with offline cache fallback so GitHub Pages updates appear immediately while preserving offline bazaar access
+// Cache-first runtime caching for item photos; network-first for HTML/JS/CSS app shell
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
+
+  const url = new URL(event.request.url);
+  const isItemPhoto = url.origin === self.location.origin && url.pathname.includes('/assets/items/');
+
+  if (isItemPhoto) {
+    event.respondWith(
+      caches.match(event.request).then((cached) => {
+        if (cached) return cached;
+        return fetch(event.request)
+          .then((resp) => {
+            if (resp && resp.status === 200 && resp.type === 'basic') {
+              const copy = resp.clone();
+              caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
+            }
+            return resp;
+          })
+          .catch(() => caches.match(event.request));
+      })
+    );
+    return;
+  }
+
+  const isHtmlNav =
+    event.request.mode === 'navigate' ||
+    (event.request.headers.get('accept') || '').includes('text/html');
+
   event.respondWith(
     fetch(event.request)
       .then((resp) => {
@@ -39,6 +65,10 @@ self.addEventListener('fetch', (event) => {
         }
         return resp;
       })
-      .catch(() => caches.match(event.request).then((cached) => cached || caches.match('./index.html')))
+      .catch(() =>
+        caches
+          .match(event.request)
+          .then((cached) => cached || (isHtmlNav ? caches.match('./index.html') : undefined))
+      )
   );
 });
