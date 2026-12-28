@@ -1,4 +1,4 @@
-const CACHE_NAME = 'khan-el-khalili-guide-v4';
+const CACHE_NAME = 'khan-el-khalili-guide-v5';
 const ASSETS = [
   './',
   './index.html',

@@ -33,6 +33,8 @@ const {
 
 const USD_EGP_TIPS = Array.isArray(DATA.USD_EGP_TIPS) ? DATA.USD_EGP_TIPS : [];
 const BONUS_FINDS = Array.isArray(DATA.BONUS_FINDS) ? DATA.BONUS_FINDS : [];
+const MAP_LANDMARKS = Array.isArray(DATA.MAP_LANDMARKS) ? DATA.MAP_LANDMARKS : [];
+const MAP_ROUTES = Array.isArray(DATA.MAP_ROUTES) ? DATA.MAP_ROUTES : [];
 
 const STORAGE_KEY = 'khan_el_khalili_guide_v3';
 
@@ -62,6 +64,10 @@ const state = {
     zoneType: 'middle',
   },
   selectedZoneId: 'fixed',
+  selectedLandmarkId: null,
+  activeRouteId: 'bargain',
+  mapLayers: { route: true, landmarks: true, zones: true },
+  mapZoom: 1,
   decoderDigits: '١٥٠',
   decoderIsSample: true,
   budgetEgp: 5000,
@@ -391,7 +397,7 @@ function renderStreetCommandBar() {
 }
 
 // ==================== Navigation & Currency ====================
-function switchTab(tabId, { scrollToMain = false } = {}) {
+function switchTab(tabId, { scrollToMain = false, scrollBehavior = 'smooth' } = {}) {
   const validTabs = ['catalog', 'haggle', 'map', 'arabic', 'checklist'];
   if (!validTabs.includes(tabId)) return;
   state.activeTab = tabId;
@@ -415,10 +421,17 @@ function switchTab(tabId, { scrollToMain = false } = {}) {
   }
 
   if (scrollToMain) {
-    const main = document.querySelector('.main-content');
-    if (main) {
-      const top = main.getBoundingClientRect().top + window.scrollY - 82;
-      window.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
+    const scrollNow = () => {
+      const main = document.querySelector('.main-content');
+      if (main) {
+        const top = main.getBoundingClientRect().top + window.scrollY - 82;
+        window.scrollTo({ top: Math.max(0, top), behavior: scrollBehavior });
+      }
+    };
+    if (scrollBehavior === 'auto') {
+      requestAnimationFrame(() => requestAnimationFrame(scrollNow));
+    } else {
+      scrollNow();
     }
   }
 }
@@ -1171,10 +1184,86 @@ function renderHaggleOutput() {
   });
 }
 
-// ==================== Panel 3: Map, Honest Shops & Scams ====================
+// ==================== Panel 3: Museum-Grade Bazaar Map, Honest Shops & Scams ====================
+function initMapControls() {
+  const routeTabs = document.getElementById('map-route-tabs');
+  if (routeTabs && MAP_ROUTES.length) {
+    routeTabs.innerHTML = MAP_ROUTES.map(
+      (r) => `
+      <button type="button" class="map-route-btn ${r.id === state.activeRouteId ? 'active' : ''}" data-route-id="${r.id}">
+        <span>${escapeHtml(r.name)}</span>
+        <span class="map-route-badge">${escapeHtml(r.badge)}</span>
+      </button>`
+    ).join('');
+
+    routeTabs.querySelectorAll('.map-route-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.activeRouteId = btn.dataset.routeId;
+        state.selectedLandmarkId = null;
+        const route = MAP_ROUTES.find((r) => r.id === state.activeRouteId);
+        if (route?.stops?.length && !route.stops.includes(state.selectedZoneId)) {
+          state.selectedZoneId = route.stops[0];
+        }
+        routeTabs.querySelectorAll('.map-route-btn').forEach((b) => {
+          b.classList.toggle('active', b === btn);
+        });
+        renderBazaarMap();
+      });
+    });
+  }
+
+  const bindToggle = (id, key) => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.addEventListener('click', () => {
+      state.mapLayers[key] = !state.mapLayers[key];
+      el.classList.toggle('active', state.mapLayers[key]);
+      el.setAttribute('aria-pressed', String(state.mapLayers[key]));
+      renderBazaarMap();
+    });
+  };
+  bindToggle('map-toggle-route', 'route');
+  bindToggle('map-toggle-landmarks', 'landmarks');
+  bindToggle('map-toggle-zones', 'zones');
+
+  const applyZoom = (next) => {
+    state.mapZoom = Math.min(2.2, Math.max(1, Number(next.toFixed(2))));
+    const svg = document.getElementById('bazaar-map-svg');
+    const readout = document.getElementById('map-zoom-readout');
+    if (svg) svg.style.width = `${Math.round(state.mapZoom * 100)}%`;
+    if (readout) readout.textContent = `${Math.round(state.mapZoom * 100)}%`;
+  };
+
+  document.getElementById('map-zoom-in')?.addEventListener('click', () => applyZoom(state.mapZoom + 0.25));
+  document.getElementById('map-zoom-out')?.addEventListener('click', () => applyZoom(state.mapZoom - 0.25));
+  document.getElementById('map-zoom-reset')?.addEventListener('click', () => {
+    applyZoom(1);
+    const vp = document.getElementById('map-viewport');
+    if (vp) {
+      vp.scrollLeft = 0;
+      vp.scrollTop = 0;
+    }
+  });
+}
+
+function getLandmarkVisual(kind, isNight) {
+  const styles = {
+    mosque: { icon: '🕌', bg: isNight ? '#2D402C' : '#E3EFE0', stroke: isNight ? '#82B376' : '#4E7A46' },
+    monument: { icon: '🏛', bg: isNight ? '#3B2D22' : '#EFE5D5', stroke: isNight ? '#C99A5B' : '#966F33' },
+    shop: { icon: '★', bg: isNight ? '#1D3E36' : '#E1F2EC', stroke: isNight ? '#4CAE73' : '#2A6A47' },
+    cafe: { icon: '☕', bg: isNight ? '#243840' : '#E1EFF2', stroke: isNight ? '#4CB8C6' : '#164E5B' },
+    atm: { icon: 'ATM', bg: isNight ? '#473619' : '#FFF1D4', stroke: isNight ? '#E6AE4C' : '#B37B2B' },
+    uber: { icon: '🚕', bg: isNight ? '#232022' : '#ECEAE6', stroke: isNight ? '#D9C8AA' : '#4E4438' },
+  };
+  return styles[kind] || styles.monument;
+}
+
 function renderBazaarMap() {
-  const layer = document.getElementById('map-nodes-layer');
-  if (!layer) return;
+  const zonesLayer = document.getElementById('map-zones-layer');
+  const routeLayer = document.getElementById('map-route-layer');
+  const nodesLayer = document.getElementById('map-nodes-layer');
+  const landmarksLayer = document.getElementById('map-landmarks-layer');
+  if (!nodesLayer) return;
 
   const isNight = state.theme === 'night';
   const colorMap = {
@@ -1184,27 +1273,100 @@ function renderBazaarMap() {
     neutral: isNight ? '#44AAB7' : '#164E5B',
   };
   const pillFill = isNight ? '#261D15' : '#FFFDF8';
-  const pillStroke = isNight ? '#5C4A38' : '#D8CDB9';
-  const pillText = isNight ? '#F2E7D3' : '#1F1A15';
+  const pillStroke = isNight ? '#6E5840' : '#C9B99B';
+  const pillText = isNight ? '#F4E8D4' : '#1F1A15';
 
-  layer.innerHTML = ZONES.map((z) => {
-    const isSelected = z.id === state.selectedZoneId;
+  const activeRoute = MAP_ROUTES.find((r) => r.id === state.activeRouteId) || MAP_ROUTES[0];
+  const stopOrder = new Map((activeRoute?.stops || []).map((id, i) => [id, i + 1]));
+
+  // 1. Organic Zone Territory Polygons
+  if (zonesLayer) {
+    zonesLayer.innerHTML = state.mapLayers.zones
+      ? ZONES.filter((z) => z.poly)
+          .map((z) => {
+            const fill = colorMap[z.level] || colorMap.neutral;
+            const isSelected = !state.selectedLandmarkId && z.id === state.selectedZoneId;
+            const isHazard = z.id === 'entrance';
+            return `
+              <g>
+                <polygon
+                  class="map-zone-poly"
+                  data-zone-id="${z.id}"
+                  points="${z.poly}"
+                  fill="${fill}"
+                  fill-opacity="${isSelected ? (isNight ? '0.28' : '0.24') : (isNight ? '0.13' : '0.11')}"
+                  stroke="${fill}"
+                  stroke-width="${isSelected ? 2.6 : 1.3}"
+                  stroke-opacity="${isSelected ? 0.95 : 0.55}"
+                  stroke-dasharray="${isHazard ? '6 4' : 'none'}"
+                />
+                ${
+                  isHazard
+                    ? `<polygon points="${z.poly}" fill="url(#hatch-danger)" pointer-events="none" />`
+                    : ''
+                }
+              </g>`;
+          })
+          .join('')
+      : '';
+
+    zonesLayer.querySelectorAll('.map-zone-poly').forEach((poly) => {
+      poly.addEventListener('click', () => {
+        state.selectedLandmarkId = null;
+        state.selectedZoneId = poly.dataset.zoneId;
+        renderBazaarMap();
+      });
+    });
+  }
+
+  // 2. Animated Walking Route Line
+  if (routeLayer) {
+    routeLayer.innerHTML =
+      state.mapLayers.route && activeRoute
+        ? `
+          <path d="${activeRoute.path}" fill="none" stroke="${isNight ? '#000' : '#4E391B'}" stroke-opacity="0.32" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round" />
+          <path d="${activeRoute.path}" fill="none" stroke="${isNight ? '#E6AE4C' : '#B37B2B'}" stroke-width="3.2" stroke-dasharray="9 6" stroke-linecap="round" stroke-linejoin="round" class="map-route-animated" marker-end="url(#route-arrow)" />
+        `
+        : '';
+  }
+
+  // 3. Zone Pins with Pulsing Active Ring & Step Numbers
+  nodesLayer.innerHTML = ZONES.map((z) => {
+    const isSelected = !state.selectedLandmarkId && z.id === state.selectedZoneId;
     const fill = colorMap[z.level] || colorMap.neutral;
+    const stepNum = state.mapLayers.route ? stopOrder.get(z.id) : null;
+    const shortTitle = z.name.split(' (')[0].replace('明碼標價錨點區', '明碼錨點區').replace('百年鏡子咖啡館', '百年鏡子咖啡').replace('黃金與銀飾街', '金銀珠寶街').replace('阿爾侯賽因廣場入口前 200m', '入口前200m').replace('香料與香精巷', '香料香精巷').replace('銅器燈具工坊區', '銅器燈具巷').replace('阿爾愛資哈爾織品深巷', '愛資哈爾織品');
+    const codeLetter = z.code.replace('Zone ', '');
+    const badgeLabel = stepNum ? `${stepNum}` : codeLetter;
+
     return `
       <g class="map-zone-node" data-zone-id="${z.id}" tabindex="0" role="button" aria-label="${escapeHtml(z.code)} ${escapeHtml(z.name)}">
-        ${isSelected ? `<circle cx="${z.x}" cy="${z.y}" r="26" fill="${fill}" opacity="0.22"></circle>` : ''}
-        <circle class="zone-core" cx="${z.x}" cy="${z.y}" r="${isSelected ? 18 : 15}" fill="${fill}" stroke="${pillFill}" stroke-width="${isSelected ? 3.5 : 2.5}"></circle>
-        <text x="${z.x}" y="${z.y + 4}" text-anchor="middle" font-size="11" font-weight="700" fill="${isNight ? '#15100C' : '#FFFDF8'}" font-family="JetBrains Mono, monospace">${escapeHtml(z.code.replace('Zone ', ''))}</text>
-        <rect x="${z.x - 62}" y="${z.y + 22}" width="124" height="22" rx="4" fill="${pillFill}" stroke="${isSelected ? fill : pillStroke}" stroke-width="${isSelected ? 1.6 : 1}"></rect>
-        <text x="${z.x}" y="${z.y + 36}" text-anchor="middle" font-size="10.5" font-weight="700" fill="${pillText}">${escapeHtml(z.name.split(' (')[0].slice(0, 9))}</text>
+        ${
+          isSelected
+            ? `<circle class="zone-pulse-ring" cx="${z.x}" cy="${z.y}" r="22" fill="none" stroke="${fill}" stroke-width="2.5"></circle>
+               <circle cx="${z.x}" cy="${z.y}" r="26" fill="${fill}" opacity="0.22"></circle>`
+            : ''
+        }
+        <g filter="url(#pin-shadow)">
+          <circle class="zone-core" cx="${z.x}" cy="${z.y}" r="${isSelected ? 19 : 16}" fill="${fill}" stroke="${pillFill}" stroke-width="${isSelected ? 3.5 : 2.5}"></circle>
+          <text x="${z.x}" y="${z.y + 4.5}" text-anchor="middle" font-size="${stepNum ? 13 : 11.5}" font-weight="700" fill="${isNight ? '#140F0B' : '#FFFDF8'}" font-family="JetBrains Mono, monospace">${escapeHtml(badgeLabel)}</text>
+        </g>
+        ${
+          stepNum
+            ? `<rect x="${z.x + 11}" y="${z.y - 22}" width="22" height="14" rx="7" fill="${pillFill}" stroke="${fill}" stroke-width="1.2"></rect>
+               <text x="${z.x + 22}" y="${z.y - 12}" text-anchor="middle" font-size="8.5" font-weight="700" fill="${fill}" font-family="JetBrains Mono, monospace">${escapeHtml(codeLetter)}</text>`
+            : ''
+        }
+        <rect x="${z.x - 56}" y="${z.y + 23}" width="112" height="22" rx="6" fill="${pillFill}" stroke="${isSelected ? fill : pillStroke}" stroke-width="${isSelected ? 1.8 : 1.1}" opacity="0.96"></rect>
+        <text x="${z.x}" y="${z.y + 37.5}" text-anchor="middle" font-size="10.5" font-weight="700" fill="${pillText}">${escapeHtml(shortTitle)}</text>
       </g>`;
   }).join('');
 
-  layer.querySelectorAll('.map-zone-node').forEach((node) => {
+  nodesLayer.querySelectorAll('.map-zone-node').forEach((node) => {
     const select = () => {
+      state.selectedLandmarkId = null;
       state.selectedZoneId = node.dataset.zoneId;
       renderBazaarMap();
-      renderZoneDetail();
     };
     node.addEventListener('click', select);
     node.addEventListener('keydown', (e) => {
@@ -1215,42 +1377,182 @@ function renderBazaarMap() {
     });
   });
 
+  // 4. Illustrated Landmark Pins (Mosques, ATMs, Uber, Cafes, Turning Cues)
+  if (landmarksLayer) {
+    landmarksLayer.innerHTML = state.mapLayers.landmarks
+      ? MAP_LANDMARKS.map((lm) => {
+          const vis = getLandmarkVisual(lm.kind, isNight);
+          const isSelected = state.selectedLandmarkId === lm.id;
+          const isText = lm.kind === 'atm';
+          return `
+            <g class="map-landmark-pin" data-lm-id="${lm.id}" tabindex="0" role="button" aria-label="${escapeHtml(lm.name)}">
+              ${isSelected ? `<circle cx="${lm.x}" cy="${lm.y}" r="20" fill="${vis.stroke}" opacity="0.28"></circle>` : ''}
+              <circle cx="${lm.x}" cy="${lm.y}" r="${isText ? 14 : 13}" fill="${vis.bg}" stroke="${vis.stroke}" stroke-width="${isSelected ? 2.6 : 1.5}" filter="url(#pin-shadow)"></circle>
+              <text x="${lm.x}" y="${lm.y + (isText ? 3.2 : 4.2)}" text-anchor="middle" font-size="${isText ? 7.8 : 11.5}" font-weight="700" fill="${vis.stroke}" font-family="${isText ? 'JetBrains Mono, monospace' : 'inherit'}">${vis.icon}</text>
+              <rect x="${lm.x - 46}" y="${lm.y + 15}" width="92" height="16" rx="4" fill="${pillFill}" fill-opacity="0.92" stroke="${isSelected ? vis.stroke : 'none'}" stroke-width="1"></rect>
+              <text x="${lm.x}" y="${lm.y + 26}" text-anchor="middle" font-size="8.6" font-weight="700" fill="${pillText}">${escapeHtml(lm.name.split(' ')[0] === 'Al-Hussein' ? 'Al-Hussein 寺' : lm.name.split(' ')[0] === 'Al-Azhar' ? 'Al-Azhar 寺' : lm.name.split(' ')[0] === 'Banque' ? '官方 ATM' : lm.name.split(' ')[0] === 'Uber' ? 'Uber 上下車' : lm.name.split(' ')[0] === 'Camel' ? 'Camel Bazar' : lm.name.split(' ')[0] === 'Naguib' ? '馬哈福茲餐廳' : lm.name.split(' ')[0] === 'Qalawun' ? 'Qalawun 古蹟' : 'Wikala 驛站')}</text>
+            </g>`;
+        }).join('')
+      : '';
+
+    landmarksLayer.querySelectorAll('.map-landmark-pin').forEach((pin) => {
+      const selectLm = () => {
+        state.selectedLandmarkId = pin.dataset.lmId;
+        renderBazaarMap();
+      };
+      pin.addEventListener('click', selectLm);
+      pin.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          selectLm();
+        }
+      });
+    });
+  }
+
+  // 5. Render Walking Timeline Strip
+  const routeTitleEl = document.getElementById('map-route-title');
+  const routeDescEl = document.getElementById('map-route-desc');
+  const stepsEl = document.getElementById('map-timeline-steps');
+  if (activeRoute && stepsEl) {
+    if (routeTitleEl) routeTitleEl.textContent = `推薦動線：${activeRoute.name}（${activeRoute.badge}）`;
+    if (routeDescEl) routeDescEl.textContent = activeRoute.desc;
+
+    stepsEl.innerHTML = activeRoute.stops
+      .map((zid, idx) => {
+        const z = ZONES.find((item) => item.id === zid);
+        if (!z) return '';
+        const isSel = !state.selectedLandmarkId && z.id === state.selectedZoneId;
+        const label = z.name.split(' (')[0].replace('阿爾侯賽因廣場入口前 200m', '入口前 200m').replace('阿爾愛資哈爾織品深巷', '愛資哈爾織品');
+        return `
+          ${idx > 0 ? '<span class="timeline-arrow" aria-hidden="true">→</span>' : ''}
+          <button type="button" class="timeline-step-pill ${isSel ? 'active' : ''}" data-step-zone="${z.id}">
+            <span class="timeline-step-num">${idx + 1}</span>
+            <span>${escapeHtml(label)}</span>
+          </button>`;
+      })
+      .join('');
+
+    stepsEl.querySelectorAll('.timeline-step-pill').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.selectedLandmarkId = null;
+        state.selectedZoneId = btn.dataset.stepZone;
+        renderBazaarMap();
+      });
+    });
+  }
+
   renderZoneDetail();
 }
 
 function renderZoneDetail() {
   const card = document.getElementById('zone-detail-card');
+  if (!card) return;
+
+  // Landmark inspection mode
+  if (state.selectedLandmarkId) {
+    const lm = MAP_LANDMARKS.find((x) => x.id === state.selectedLandmarkId);
+    if (lm) {
+      const kindLabels = {
+        mosque: '宗教地標',
+        monument: '世界遺產古蹟',
+        shop: '明碼店關鍵轉角',
+        cafe: '百年餐廳休憩',
+        atm: '官方銀行提款點',
+        uber: '推薦叫車上下點',
+      };
+      card.innerHTML = `
+        <span class="zone-inflation-pill zone-neutral">📍 地標 · ${escapeHtml(kindLabels[lm.kind] || '開羅地標')}</span>
+        <div>
+          <h3 style="margin: 0 0 3px; font-family: var(--font-display); font-size: 19px;">${escapeHtml(lm.name)}</h3>
+          <p class="arabic-text" style="margin: 0; font-size: 16px; color: var(--accent-brass);">${escapeHtml(lm.sub)}</p>
+        </div>
+        <p style="margin: 0; font-size: 13.5px; color: var(--ink-secondary); line-height: 1.6;">${escapeHtml(lm.note)}</p>
+        <div style="display: flex; flex-wrap: wrap; gap: 8px; margin-top: auto; padding-top: 12px; border-top: 1px solid var(--border-hairline);">
+          <a href="${escapeHtml(lm.mapsUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm" style="flex: 1; text-decoration: none;">
+            開啟 Google Maps 導航 ↗
+          </a>
+          <button type="button" class="btn btn-ghost btn-sm" id="lm-back-zone">回分區介紹</button>
+        </div>
+      `;
+      document.getElementById('lm-back-zone')?.addEventListener('click', () => {
+        state.selectedLandmarkId = null;
+        renderBazaarMap();
+      });
+      return;
+    }
+  }
+
+  // Zone inspection mode
   const z = ZONES.find((item) => item.id === state.selectedZoneId) || ZONES[0];
-  if (!card || !z) return;
+  if (!z) return;
 
   const zoneItems = ITEMS.filter((i) => i.zoneId === z.id && i.tier !== 'AVOID');
+  const previewItems = zoneItems.slice(0, 3);
 
   card.innerHTML = `
     <span class="zone-inflation-pill zone-${z.level}">${escapeHtml(z.code)} · ${escapeHtml(z.inflation)}</span>
     <div>
       <h3 style="margin: 0 0 3px; font-family: var(--font-display); font-size: 19px;">${escapeHtml(z.name)}</h3>
       <p style="margin: 0; font-size: 12px; color: var(--ink-muted);">${escapeHtml(z.enName)}</p>
+      ${z.arabicName ? `<p class="arabic-text" style="margin: 4px 0 0; font-size: 16px; color: var(--accent-brass);">${escapeHtml(z.arabicName)}</p>` : ''}
     </div>
-    <p style="margin: 0; font-size: 13.5px; color: var(--ink-secondary);">${escapeHtml(z.summary)}</p>
-    <div style="padding: 11px 13px; border-radius: var(--radius-sm); background: var(--bg-input); border-left: 3px solid var(--accent-brass); font-size: 13px;">
+    <div class="zone-meta-strip">
+      ${z.walkMins ? `<span class="zone-meta-chip">🚶 ${escapeHtml(z.walkMins)}</span>` : ''}
+      ${z.bestHours ? `<span class="zone-meta-chip">🕒 ${escapeHtml(z.bestHours)}</span>` : ''}
+    </div>
+    <p style="margin: 0; font-size: 13.5px; color: var(--ink-secondary); line-height: 1.58;">${escapeHtml(z.summary)}</p>
+    <div style="padding: 10px 12px; border-radius: var(--radius-sm); background: var(--bg-input); border-left: 3px solid var(--accent-brass); font-size: 12.5px; line-height: 1.55;">
       <strong>實戰策略：</strong>${escapeHtml(z.strategy)}
     </div>
-    <div>
-      <span style="display: block; font-size: 12px; color: var(--ink-muted); margin-bottom: 6px;">本區推薦採購／任務：</span>
-      <div class="item-tags">
-        ${z.bestFor.map((t) => `<span class="tag">${escapeHtml(t)}</span>`).join('')}
-      </div>
-    </div>
     ${
-      zoneItems.length
-        ? `<div style="margin-top: auto; padding-top: 10px; border-top: 1px solid var(--border-hairline);">
-             <button type="button" class="btn btn-secondary btn-sm" id="zone-filter-catalog">
-               查看此區對應的 ${zoneItems.length} 項商品 →
-             </button>
+      previewItems.length
+        ? `<div>
+             <span style="display: block; font-size: 11.5px; color: var(--ink-muted); margin-bottom: 6px;">本區代表必買（點圖看真假檢驗）：</span>
+             <div class="zone-thumb-list">
+               ${previewItems
+                 .map((it) => {
+                   const parts = formatPriceRangeParts(it.fairMinEgp, it.fairMaxEgp, state.currency, state.rates);
+                   return `
+                     <button type="button" class="zone-thumb-item js-zone-item" data-id="${it.id}">
+                       <img src="${escapeHtml(it.image)}" alt="${escapeHtml(it.name)}" loading="lazy" />
+                       <span>
+                         <span class="zone-thumb-name">${escapeHtml(it.name)}</span>
+                         <span class="zone-thumb-price">${escapeHtml(parts.primary)}${parts.secondary ? ` · ${escapeHtml(parts.secondary)}` : ''}</span>
+                       </span>
+                     </button>`;
+                 })
+                 .join('')}
+             </div>
            </div>`
-        : ''
+        : `<div>
+             <span style="display: block; font-size: 12px; color: var(--ink-muted); margin-bottom: 6px;">本區推薦重點：</span>
+             <div class="item-tags">
+               ${z.bestFor.map((t) => `<span class="tag">${escapeHtml(t)}</span>`).join('')}
+             </div>
+           </div>`
     }
+    <div style="display: flex; flex-wrap: wrap; gap: 8px; margin-top: auto; padding-top: 10px; border-top: 1px solid var(--border-hairline);">
+      ${
+        z.mapsUrl
+          ? `<a href="${escapeHtml(z.mapsUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm" style="flex: 1; text-decoration: none;">
+               Google Maps 導航 ↗
+             </a>`
+          : ''
+      }
+      ${
+        zoneItems.length
+          ? `<button type="button" class="btn btn-secondary btn-sm" id="zone-filter-catalog">
+               看全部 ${zoneItems.length} 項 →
+             </button>`
+          : ''
+      }
+    </div>
   `;
+
+  card.querySelectorAll('.js-zone-item').forEach((btn) => {
+    btn.addEventListener('click', () => openItemModal(btn.dataset.id));
+  });
 
   document.getElementById('zone-filter-catalog')?.addEventListener('click', () => {
     state.catalog.category = 'all';
@@ -1899,15 +2201,23 @@ function init() {
   initArabicPanel();
   initChecklistControls();
   initRateModal();
+  initMapControls();
   renderBazaarMap();
   renderHonestShopsAndScams();
   updateChecklistBadge();
   renderAllDynamicViews();
 
+  const validHashTabs = ['catalog', 'haggle', 'map', 'arabic', 'checklist'];
   const hashTab = window.location.hash.replace('#', '');
-  if (['catalog', 'haggle', 'map', 'arabic', 'checklist'].includes(hashTab)) {
-    switchTab(hashTab);
+  if (validHashTabs.includes(hashTab)) {
+    switchTab(hashTab, { scrollToMain: hashTab !== 'catalog', scrollBehavior: 'auto' });
   }
+  window.addEventListener('hashchange', () => {
+    const nextTab = window.location.hash.replace('#', '');
+    if (validHashTabs.includes(nextTab)) {
+      switchTab(nextTab, { scrollToMain: nextTab !== 'catalog', scrollBehavior: 'smooth' });
+    }
+  });
 
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
     navigator.serviceWorker.register('./sw.js').catch(() => {});

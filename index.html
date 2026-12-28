@@ -372,36 +372,254 @@
       <section id="panel-map" class="tab-panel" role="tabpanel" aria-labelledby="tab-btn-map">
         <div class="section-header">
           <div>
-            <h2 class="section-title">哈利利分區攻略地圖 ＆ 最佳動線</h2>
-            <p class="section-desc">點擊地圖上任一節點查看浮報倍數與動線：A 路過 → B 定錨 → D 金銀 → E 香料 → F 銅器 → G 織品 → C 咖啡歇腳！</p>
+            <h2 class="section-title">哈利利分區攻略地圖 ＆ 實戰動線</h2>
+            <p class="section-desc">依真實開羅古城街區繪製（Al-Hussein 廣場・Al-Muizz 歷史大街・Al-Azhar 大街）。切換推薦動線、點擊任一區域或地標查看步行時間、代表商品實圖與 Google Maps 導航！</p>
           </div>
         </div>
 
-        <div class="map-shell">
-          <div class="map-canvas-wrap">
-            <svg class="bazaar-svg" viewBox="0 0 720 340" role="img" aria-label="哈利利市集分區攻略動線圖" id="bazaar-map-svg">
-              <rect x="0" y="0" width="720" height="340" style="fill: var(--map-bg);" />
-              <rect x="20" y="22" width="175" height="296" rx="10" style="fill: var(--map-zone-a); stroke: var(--accent-terracotta);" stroke-opacity="0.45" stroke-dasharray="5 4" />
-              <text x="108" y="42" text-anchor="middle" font-size="11.5" font-weight="700" style="fill: var(--accent-terracotta);">入口觀光區（勿久留）</text>
+        <!-- Map Toolbar: Route Switcher + Layer Toggles + Zoom -->
+        <div class="map-toolbar">
+          <div class="map-route-tabs" id="map-route-tabs" role="group" aria-label="切換步行攻略路線"></div>
+          <div class="map-tool-actions">
+            <div class="map-layer-toggles" role="group" aria-label="圖層開關">
+              <button type="button" class="map-toggle-btn active" id="map-toggle-route" aria-pressed="true">動線</button>
+              <button type="button" class="map-toggle-btn active" id="map-toggle-landmarks" aria-pressed="true">地標・ATM</button>
+              <button type="button" class="map-toggle-btn active" id="map-toggle-zones" aria-pressed="true">熱區</button>
+            </div>
+            <div class="map-zoom-controls" role="group" aria-label="地圖縮放">
+              <button type="button" class="map-zoom-btn" id="map-zoom-out" aria-label="縮小地圖">−</button>
+              <span class="map-zoom-readout mono" id="map-zoom-readout">100%</span>
+              <button type="button" class="map-zoom-btn" id="map-zoom-in" aria-label="放大地圖">＋</button>
+              <button type="button" class="map-zoom-btn" id="map-zoom-reset" aria-label="重置視角">⟲</button>
+            </div>
+          </div>
+        </div>
 
-              <rect x="210" y="22" width="145" height="296" rx="10" style="fill: var(--map-zone-b); stroke: var(--accent-olive);" stroke-opacity="0.45" />
-              <text x="282" y="42" text-anchor="middle" font-size="11.5" font-weight="700" style="fill: var(--accent-olive);">明碼錨點 &amp; 咖啡區</text>
+        <div class="map-shell map-shell-rich">
+          <div class="map-canvas-wrap map-canvas-rich">
+            <div class="map-viewport" id="map-viewport">
+              <svg class="bazaar-svg bazaar-svg-rich" viewBox="0 0 960 620" role="img" aria-label="哈利利市集真實街區精美分區攻略地圖" id="bazaar-map-svg">
+                <defs>
+                  <!-- Subtle organic parchment / walnut tile grain -->
+                  <pattern id="map-grid-fine" width="32" height="32" patternUnits="userSpaceOnUse">
+                    <path d="M 32 0 L 0 0 0 32" fill="none" stroke="currentColor" stroke-opacity="0.035" stroke-width="0.7" />
+                  </pattern>
+                  <!-- Diagonal hazard hatch for Zone A Tourist Trap -->
+                  <pattern id="hatch-danger" width="12" height="12" patternUnits="userSpaceOnUse" patternTransform="rotate(42)">
+                    <line x1="0" y1="0" x2="0" y2="12" stroke="#C8523B" stroke-width="2" stroke-opacity="0.22" />
+                  </pattern>
+                  <!-- Route glow & arrowhead -->
+                  <filter id="pin-shadow" x="-35%" y="-35%" width="170%" height="170%">
+                    <feDropShadow dx="0" dy="3" stdDeviation="3.2" flood-color="#000000" flood-opacity="0.38" />
+                  </filter>
+                  <filter id="soft-glow" x="-30%" y="-30%" width="160%" height="160%">
+                    <feGaussianBlur stdDeviation="3.5" result="blur" />
+                    <feMerge>
+                      <feMergeNode in="blur" />
+                      <feMergeNode in="SourceGraphic" />
+                    </feMerge>
+                  </filter>
+                  <marker id="route-arrow" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+                    <path d="M 1 1 L 9 5 L 1 9 z" style="fill: var(--accent-brass);" />
+                  </marker>
+                </defs>
 
-              <rect x="370" y="22" width="330" height="296" rx="10" style="fill: var(--map-zone-c); stroke: var(--accent-nile);" stroke-opacity="0.45" />
-              <text x="535" y="42" text-anchor="middle" font-size="11.5" font-weight="700" style="fill: var(--accent-nile);">真正的 600 年開羅工藝深巷（低價高質寶庫）</text>
+                <!-- 1. Base parchment / walnut background -->
+                <rect x="0" y="0" width="960" height="620" class="mp-bg" />
+                <rect x="0" y="0" width="960" height="620" fill="url(#map-grid-fine)" class="mp-grid-ink" />
 
-              <path d="M 110 78 L 265 120 L 425 85 L 455 205 L 610 120 L 615 255 L 245 235"
-                    fill="none" style="stroke: var(--accent-brass);" stroke-width="2.5" stroke-dasharray="6 5" opacity="0.85" />
+                <!-- Decorative subtle radial cartography vignette -->
+                <rect x="14" y="14" width="932" height="592" rx="14" fill="none" class="mp-frame-outer" stroke-width="1.6" />
+                <rect x="22" y="22" width="916" height="576" rx="10" fill="none" class="mp-frame-inner" stroke-width="0.9" stroke-dasharray="4 3" />
 
-              <text x="535" y="306" text-anchor="middle" font-size="11" style="fill: var(--ink-muted);">← 往 Al-Hussein 廣場　　　Al-Muizz 歷史大街 / Al-Azhar 方向 →</text>
+                <!-- Islamic geometric corner rosettes -->
+                <g class="mp-ornament" transform="translate(22,22)">
+                  <path d="M 0 16 L 16 0 L 24 8 L 8 24 Z" fill="currentColor" opacity="0.24" />
+                  <circle cx="0" cy="0" r="4" fill="currentColor" opacity="0.55" />
+                </g>
+                <g class="mp-ornament" transform="translate(938,22) scale(-1,1)">
+                  <path d="M 0 16 L 16 0 L 24 8 L 8 24 Z" fill="currentColor" opacity="0.24" />
+                  <circle cx="0" cy="0" r="4" fill="currentColor" opacity="0.55" />
+                </g>
+                <g class="mp-ornament" transform="translate(22,598) scale(1,-1)">
+                  <path d="M 0 16 L 16 0 L 24 8 L 8 24 Z" fill="currentColor" opacity="0.24" />
+                  <circle cx="0" cy="0" r="4" fill="currentColor" opacity="0.55" />
+                </g>
+                <g class="mp-ornament" transform="translate(938,598) scale(-1,-1)">
+                  <path d="M 0 16 L 16 0 L 24 8 L 8 24 Z" fill="currentColor" opacity="0.24" />
+                  <circle cx="0" cy="0" r="4" fill="currentColor" opacity="0.55" />
+                </g>
 
-              <g id="map-nodes-layer"></g>
-            </svg>
+                <!-- 2. Cartographic City Header Ribbon -->
+                <g transform="translate(480, 44)">
+                  <rect x="-195" y="-16" width="390" height="28" rx="14" class="mp-banner-bg" stroke-width="1" />
+                  <text x="0" y="2" text-anchor="middle" font-size="11.5" font-weight="700" letter-spacing="1.6" class="mp-banner-text">
+                    ❖ KHAN EL-KHALILI · 30°02'48"N 31°15'42"E · 老開羅街區圖 ❖
+                  </text>
+                </g>
+
+                <!-- 3. Historic Medieval City Block Footprints (Courtyard Architecture) -->
+                <g class="mp-blocks">
+                  <!-- North of bazaar / Khan Gaafar & Qalawun blocks -->
+                  <path d="M 52 72 L 195 72 L 195 144 L 52 144 Z" class="mp-block" rx="3" />
+                  <path d="M 278 72 L 420 72 L 420 132 L 278 132 Z" class="mp-block" />
+                  <path d="M 438 72 L 540 72 L 540 132 L 438 132 Z" class="mp-block" />
+                  <path d="M 556 72 L 680 72 L 680 136 L 556 136 Z" class="mp-block" />
+                  <path d="M 702 72 L 778 72 L 778 136 L 702 136 Z" class="mp-block" />
+                  <!-- Copper Quarter inner blocks -->
+                  <rect x="98" y="162" width="60" height="62" rx="3" class="mp-block" />
+                  <rect x="172" y="162" width="68" height="44" rx="3" class="mp-block" />
+                  <rect x="172" y="220" width="68" height="54" rx="3" class="mp-block" />
+                  <rect x="98" y="240" width="60" height="56" rx="3" class="mp-block" />
+                  <!-- Gold Souk inner blocks -->
+                  <rect x="280" y="176" width="64" height="52" rx="3" class="mp-block" />
+                  <rect x="358" y="176" width="68" height="44" rx="3" class="mp-block" />
+                  <rect x="280" y="242" width="76" height="42" rx="3" class="mp-block" />
+                  <rect x="372" y="234" width="62" height="50" rx="3" class="mp-block" />
+                  <!-- Spice & Perfume alley dense blocks -->
+                  <rect x="292" y="316" width="58" height="44" rx="3" class="mp-block" />
+                  <rect x="364" y="316" width="72" height="38" rx="3" class="mp-block" />
+                  <rect x="448" y="316" width="56" height="52" rx="3" class="mp-block" />
+                  <rect x="300" y="372" width="90" height="44" rx="3" class="mp-block" />
+                  <rect x="406" y="382" width="96" height="34" rx="3" class="mp-block" />
+                  <!-- Heart of Bazaar (Jordi/Galal & Fishawy courtyards) -->
+                  <rect x="530" y="172" width="58" height="46" rx="3" class="mp-block" />
+                  <rect x="602" y="172" width="66" height="44" rx="3" class="mp-block" />
+                  <rect x="530" y="230" width="66" height="42" rx="3" class="mp-block" />
+                  <rect x="612" y="228" width="56" height="44" rx="3" class="mp-block" />
+                  <rect x="534" y="304" width="66" height="46" rx="3" class="mp-block" />
+                  <rect x="614" y="304" width="54" height="42" rx="3" class="mp-block" />
+                  <rect x="534" y="362" width="58" height="40" rx="3" class="mp-block" />
+                  <rect x="606" y="358" width="62" height="44" rx="3" class="mp-block" />
+                  <!-- Entrance tourist stalls + square plaza -->
+                  <rect x="706" y="176" width="62" height="54" rx="3" class="mp-block" />
+                  <rect x="706" y="246" width="56" height="58" rx="3" class="mp-block" />
+                  <rect x="706" y="318" width="56" height="48" rx="3" class="mp-block" />
+                  <!-- Al-Hussein Square open cobblestone courtyard -->
+                  <path d="M 782 158 L 916 158 L 916 376 L 782 376 Z" rx="10" class="mp-plaza" />
+                  <circle cx="849" cy="264" r="36" fill="none" class="mp-plaza-ring" stroke-dasharray="4 3" />
+                  <text x="849" y="210" text-anchor="middle" font-size="10.5" font-weight="700" class="mp-sublabel">Al-Hussein 廣場</text>
+                  <text x="849" y="224" text-anchor="middle" font-size="9.5" class="mp-sublabel-muted">ميدان الحسين</text>
+                  <!-- South of Al-Azhar Street blocks -->
+                  <rect x="92" y="476" width="90" height="84" rx="4" class="mp-block" />
+                  <rect x="200" y="478" width="110" height="42" rx="3" class="mp-block" />
+                  <rect x="326" y="478" width="104" height="42" rx="3" class="mp-block" />
+                  <rect x="446" y="478" width="108" height="42" rx="3" class="mp-block" />
+                  <rect x="200" y="532" width="160" height="36" rx="3" class="mp-block" />
+                  <rect x="378" y="532" width="176" height="36" rx="3" class="mp-block" />
+                  <!-- Mosque Architectural Footprints -->
+                  <path d="M 792 80 L 892 80 L 892 146 L 792 146 Z" rx="4" class="mp-mosque" />
+                  <circle cx="842" cy="113" r="16" class="mp-dome" />
+                  <path d="M 656 476 L 814 476 L 814 568 L 656 568 Z" rx="4" class="mp-mosque" />
+                  <rect x="698" y="492" width="76" height="58" rx="2" class="mp-courtyard" />
+                </g>
+
+                <!-- 4. Zone Territory Polygons Layer (injected by JS so toggle & selection work cleanly) -->
+                <g id="map-zones-layer"></g>
+
+                <!-- 5. Multi-Casing Real Cairo Street Network -->
+                <g class="mp-roads">
+                  <!-- Al-Azhar Street (major east-west boulevard dividing bazaar & Al-Azhar/Ghouria) -->
+                  <path d="M 28 446 L 932 446" class="mp-road-casing-lg" />
+                  <path d="M 28 446 L 932 446" class="mp-road-fill-lg" />
+                  <path d="M 28 446 L 932 446" class="mp-road-center-dash" />
+
+                  <!-- Al-Muizz li-Din Allah Street (iconic north-south pedestrian spine) -->
+                  <path d="M 260 66 L 260 584" class="mp-road-casing-md" />
+                  <path d="M 260 66 L 260 584" class="mp-road-fill-md" />
+
+                  <!-- Eastern edge: Al-Mashhad Al-Husseini St -->
+                  <path d="M 690 66 L 690 446" class="mp-road-casing-md" />
+                  <path d="M 690 66 L 690 446" class="mp-road-fill-md" />
+
+                  <!-- Northern Bazaar spine: Khan Gaafar / Bab al-Badistan -->
+                  <path d="M 74 150 L 792 150" class="mp-road-casing-sm" />
+                  <path d="M 74 150 L 792 150" class="mp-road-fill-sm" />
+
+                  <!-- Central Bazaar Cross Alley: Sikkat al-Badistan / Haret Khan el-Khalili -->
+                  <path d="M 260 288 L 690 288" class="mp-road-casing-sm" />
+                  <path d="M 260 288 L 690 288" class="mp-road-fill-sm" />
+
+                  <!-- Sanadiqiyya / Al-Attarine Spice Alley -->
+                  <path d="M 260 364 L 520 364 L 520 446" class="mp-road-casing-sm" />
+                  <path d="M 260 364 L 520 364 L 520 446" class="mp-road-fill-sm" />
+
+                  <!-- Alley connecting Jordi/Galal to El-Fishawy -->
+                  <path d="M 596 150 L 596 446" class="mp-road-casing-xs" />
+                  <path d="M 596 150 L 596 446" class="mp-road-fill-xs" />
+
+                  <!-- Underpass pedestrian crossing marker between Bazaar & Al-Azhar -->
+                  <g transform="translate(596, 446)">
+                    <rect x="-38" y="-11" width="76" height="22" rx="11" class="mp-underpass" />
+                    <text x="0" y="3.5" text-anchor="middle" font-size="9.5" font-weight="700" fill="#FFFFFF" class="mp-underpass-text">過街地下道</text>
+                  </g>
+                </g>
+
+                <!-- 6. Bilingual Street Name Labels -->
+                <g class="mp-street-labels">
+                  <text x="342" y="450" text-anchor="middle" font-size="11" font-weight="700" letter-spacing="0.8" class="mp-road-label-lg">
+                    Al-Azhar 大街　شارع الأزهر
+                  </text>
+                  <g transform="translate(244, 345) rotate(-90)">
+                    <text x="0" y="0" text-anchor="middle" font-size="10.2" font-weight="700" letter-spacing="0.5" class="mp-road-label">
+                      Al-Muizz 歷史大街 · شارع المعز
+                    </text>
+                  </g>
+                  <text x="448" y="145" text-anchor="middle" font-size="9.5" font-weight="600" class="mp-road-label-sm">Khan Gaafar / Sikkat al-Badistan</text>
+                  <text x="386" y="292" text-anchor="middle" font-size="9.2" font-weight="700" class="mp-road-label-sm">Haret Khan el-Khalili 主巷</text>
+                  <text x="332" y="362" text-anchor="middle" font-size="8.8" font-weight="600" class="mp-road-label-sm">Sanadiqiyya 香料巷</text>
+                  <text x="42" y="72" font-size="9.5" font-weight="700" class="mp-edge-hint">↑ 往 Bab al-Futuh 北門</text>
+                  <text x="42" y="582" font-size="9.5" font-weight="700" class="mp-edge-hint">↓ 往 Bab Zuweila 南門 / Khayamiya 貼布繡</text>
+                </g>
+
+                <!-- 7. Animated Recommended Walking Route Layer -->
+                <g id="map-route-layer"></g>
+
+                <!-- 8. Interactive Zone Pins & Step Badges Layer -->
+                <g id="map-nodes-layer"></g>
+
+                <!-- 9. Illustrated Landmarks Layer (Mosques, ATMs, Uber, Cafes) -->
+                <g id="map-landmarks-layer"></g>
+
+                <!-- 10. Ornate Brass Compass Rose (Top Right) -->
+                <g transform="translate(904, 78)" class="mp-compass" aria-hidden="true">
+                  <circle cx="0" cy="0" r="24" class="mp-compass-bg" stroke-width="1.2" />
+                  <circle cx="0" cy="0" r="19" fill="none" stroke="currentColor" stroke-opacity="0.35" stroke-width="0.7" />
+                  <polygon points="0,-19 4.5,0 0,3 -4.5,0" class="mp-compass-north" />
+                  <polygon points="0,19 4.5,0 0,-3 -4.5,0" fill="currentColor" opacity="0.35" />
+                  <polygon points="19,0 0,-3.5 -2,0 0,3.5" fill="currentColor" opacity="0.35" />
+                  <polygon points="-19,0 0,-3.5 2,0 0,3.5" fill="currentColor" opacity="0.35" />
+                  <circle cx="0" cy="0" r="2.5" class="mp-compass-north" />
+                  <text x="0" y="-27" text-anchor="middle" font-size="9.5" font-weight="700" class="mp-compass-n">N</text>
+                </g>
+
+                <!-- 11. Cartographic Scale Bar (Bottom Right — wide spacing, zero overlap) -->
+                <g transform="translate(748, 578)" class="mp-scale" aria-hidden="true">
+                  <line x1="0" y1="0" x2="160" y2="0" stroke="currentColor" stroke-width="1.6" />
+                  <rect x="0" y="-4" width="80" height="4" fill="currentColor" opacity="0.85" />
+                  <rect x="80" y="-4" width="80" height="4" fill="none" stroke="currentColor" stroke-width="1" />
+                  <text x="0" y="13" font-size="9" font-family="JetBrains Mono, monospace" fill="currentColor">0</text>
+                  <text x="80" y="13" text-anchor="middle" font-size="9" font-family="JetBrains Mono, monospace" fill="currentColor">100m</text>
+                  <text x="160" y="13" text-anchor="end" font-size="9" font-family="JetBrains Mono, monospace" fill="currentColor">200m (≈3分)</text>
+                </g>
+              </svg>
+            </div>
+
+            <!-- Interactive Walking Timeline Strip -->
+            <div class="map-timeline-wrap">
+              <div class="map-timeline-head">
+                <strong id="map-route-title">推薦動線：內行省錢全攻略</strong>
+                <span id="map-route-desc" class="map-route-desc"></span>
+              </div>
+              <div class="map-timeline-steps" id="map-timeline-steps"></div>
+            </div>
+
             <div class="map-legend">
-              <span><i class="legend-dot" style="background: var(--accent-terracotta);"></i>高浮報警戒區（只看不買）</span>
-              <span><i class="legend-dot" style="background: var(--accent-olive);"></i>高 CP 值／明碼／深巷底價</span>
+              <span><i class="legend-dot" style="background: var(--accent-terracotta);"></i>高浮報警戒（斜線區・只看不買）</span>
+              <span><i class="legend-dot" style="background: var(--accent-olive);"></i>明碼 / 最透明 / 深巷批發底價</span>
               <span><i class="legend-dot" style="background: var(--accent-brass);"></i>需技巧對半殺價區</span>
-              <span><i class="legend-dot" style="background: var(--accent-nile);"></i>中場休息據點</span>
+              <span><i class="legend-dot" style="background: var(--accent-nile);"></i>歇腳喝茶區</span>
+              <span><i class="legend-dot legend-square" style="background: var(--ink-muted);"></i>🏛 古蹟 / 🕌 清真寺 / 🏧 官方 ATM</span>
             </div>
           </div>
 

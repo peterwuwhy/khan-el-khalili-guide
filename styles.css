@@ -2021,27 +2021,348 @@ button {
 /* ==========================================================================
    Interactive Bazaar Map, Honest Shops & Scam Playbook
    ========================================================================== */
+.map-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 12px;
+  padding: 10px 12px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-subtle), var(--card-top-glint);
+}
+
+.map-route-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.map-route-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 12px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border-hairline);
+  background: var(--bg-input);
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ink-secondary);
+  transition: all 0.16s ease;
+}
+
+.map-route-btn:hover {
+  border-color: var(--accent-brass);
+  color: var(--ink-primary);
+}
+
+.map-route-btn.active {
+  background: var(--accent-primary);
+  border-color: var(--accent-primary);
+  color: var(--ink-on-accent);
+}
+
+.map-route-badge {
+  font-size: 10.5px;
+  padding: 1px 6px;
+  border-radius: var(--radius-pill);
+  background: hsla(0, 0%, 50%, 0.16);
+  font-weight: 600;
+}
+
+.map-route-btn.active .map-route-badge {
+  background: hsla(0, 0%, 0%, 0.2);
+  color: inherit;
+}
+
+.map-tool-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.map-layer-toggles,
+.map-zoom-controls {
+  display: inline-flex;
+  align-items: center;
+  background: var(--bg-input);
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-sm);
+  padding: 2px;
+  gap: 2px;
+}
+
+.map-toggle-btn,
+.map-zoom-btn {
+  border: none;
+  background: transparent;
+  padding: 5px 9px;
+  border-radius: 5px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink-secondary);
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.map-toggle-btn.active {
+  background: var(--accent-brass-soft);
+  color: var(--accent-brass);
+}
+
+.map-zoom-btn:hover,
+.map-toggle-btn:hover {
+  color: var(--ink-primary);
+}
+
+.map-zoom-readout {
+  font-size: 11.5px;
+  min-width: 42px;
+  text-align: center;
+  color: var(--ink-muted);
+}
+
 .map-shell {
   display: grid;
-  grid-template-columns: 1.22fr 0.78fr;
+  grid-template-columns: minmax(0, 1.48fr) minmax(0, 0.72fr);
   gap: 16px;
   margin-bottom: 26px;
+  align-items: start;
 }
 
 .map-canvas-wrap,
 .zone-detail-card {
+  min-width: 0;
+  max-width: 100%;
   background: var(--bg-surface);
   border: 1px solid var(--border-hairline);
   border-radius: var(--radius-md);
-  padding: 16px;
+  padding: 14px;
   box-shadow: var(--shadow-subtle), var(--card-top-glint);
+}
+
+.map-viewport {
+  position: relative;
+  width: 100%;
+  max-width: 100%;
+  overflow: auto;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-strong);
+  background: var(--map-bg);
+  max-height: 640px;
+  -webkit-overflow-scrolling: touch;
+}
+
+.bazaar-svg {
+  width: 100%;
+  height: auto;
+  display: block;
+  transform-origin: top left;
+  transition: width 0.2s ease;
+}
+
+/* Cartographic Theme Tokens — Lantern Night Souk */
+[data-theme="night"] .bazaar-svg-rich,
+:root .bazaar-svg-rich {
+  color: #D8A855;
+}
+[data-theme="night"] .mp-bg { fill: #1D1510; }
+[data-theme="night"] .mp-grid-ink { color: #F5DFB0; }
+[data-theme="night"] .mp-frame-outer { stroke: #B98A3E; stroke-opacity: 0.72; }
+[data-theme="night"] .mp-frame-inner { stroke: #D8A855; stroke-opacity: 0.36; }
+[data-theme="night"] .mp-ornament { color: #DFA544; }
+[data-theme="night"] .mp-banner-bg { fill: #281D15; stroke: #B98A3E; stroke-opacity: 0.65; }
+[data-theme="night"] .mp-banner-text { fill: #F5DEC0; }
+[data-theme="night"] .mp-block { fill: #2C2118; stroke: #3E2F23; stroke-width: 1; }
+[data-theme="night"] .mp-plaza { fill: #282019; stroke: #5E4B39; stroke-width: 1; }
+[data-theme="night"] .mp-plaza-ring { stroke: #8E734C; stroke-width: 1.2; }
+[data-theme="night"] .mp-mosque { fill: #2E3024; stroke: #7C9268; stroke-width: 1.3; }
+[data-theme="night"] .mp-dome { fill: #46543A; stroke: #9DB883; stroke-width: 1.2; }
+[data-theme="night"] .mp-courtyard { fill: #1E2019; stroke: #6B7F5A; stroke-width: 1; }
+[data-theme="night"] .mp-road-casing-lg { fill: none; stroke: #0F0B08; stroke-width: 30; stroke-linecap: round; }
+[data-theme="night"] .mp-road-fill-lg { fill: none; stroke: #3D3126; stroke-width: 26; stroke-linecap: round; }
+[data-theme="night"] .mp-road-center-dash { fill: none; stroke: #9A7C4F; stroke-width: 1.2; stroke-dasharray: 8 8; opacity: 0.55; }
+[data-theme="night"] .mp-road-casing-md { fill: none; stroke: #120D09; stroke-width: 20; stroke-linecap: round; }
+[data-theme="night"] .mp-road-fill-md { fill: none; stroke: #3A2E23; stroke-width: 16; stroke-linecap: round; }
+[data-theme="night"] .mp-road-casing-sm { fill: none; stroke: #140E0A; stroke-width: 12; stroke-linecap: round; stroke-linejoin: round; }
+[data-theme="night"] .mp-road-fill-sm { fill: none; stroke: #35291E; stroke-width: 9; stroke-linecap: round; stroke-linejoin: round; }
+[data-theme="night"] .mp-road-casing-xs { fill: none; stroke: #140E0A; stroke-width: 8; }
+[data-theme="night"] .mp-road-fill-xs { fill: none; stroke: #30241A; stroke-width: 6; }
+[data-theme="night"] .mp-road-label-lg { fill: #F4E4C8; }
+[data-theme="night"] .mp-road-label { fill: #E7CE9C; }
+[data-theme="night"] .mp-road-label-sm { fill: #BFA882; }
+[data-theme="night"] .mp-sublabel { fill: #E8D5B2; }
+[data-theme="night"] .mp-sublabel-muted { fill: #A69272; }
+[data-theme="night"] .mp-edge-hint { fill: #C9A96E; opacity: 0.85; }
+[data-theme="night"] .mp-underpass { fill: #264A52; stroke: #5AC0CE; stroke-width: 1.2; }
+[data-theme="night"] .mp-underpass-text { fill: #E6F8FA; }
+[data-theme="night"] .mp-compass-bg { fill: #251B14; stroke: #B98A3E; }
+[data-theme="night"] .mp-compass-north { fill: #E6AE4C; }
+[data-theme="night"] .mp-compass-n { fill: #F5DEC0; }
+[data-theme="night"] .mp-scale { color: #CFAF7A; }
+
+/* Cartographic Theme Tokens — Sunlit Cairo Sandstone Day */
+[data-theme="day"] .bazaar-svg-rich {
+  color: #8C6322;
+}
+[data-theme="day"] .mp-bg { fill: #F2E9D8; }
+[data-theme="day"] .mp-grid-ink { color: #5C4422; }
+[data-theme="day"] .mp-frame-outer { stroke: #9D7739; stroke-opacity: 0.72; }
+[data-theme="day"] .mp-frame-inner { stroke: #9D7739; stroke-opacity: 0.38; }
+[data-theme="day"] .mp-ornament { color: #9D7739; }
+[data-theme="day"] .mp-banner-bg { fill: #FBF6EC; stroke: #B39154; stroke-opacity: 0.75; }
+[data-theme="day"] .mp-banner-text { fill: #4E391B; }
+[data-theme="day"] .mp-block { fill: #E5D7BE; stroke: #D2C0A0; stroke-width: 1; }
+[data-theme="day"] .mp-plaza { fill: #EAE0CC; stroke: #C4B292; stroke-width: 1; }
+[data-theme="day"] .mp-plaza-ring { stroke: #9D8866; stroke-width: 1.2; }
+[data-theme="day"] .mp-mosque { fill: #D9E2CE; stroke: #7C9268; stroke-width: 1.3; }
+[data-theme="day"] .mp-dome { fill: #B7C9A6; stroke: #5E784A; stroke-width: 1.2; }
+[data-theme="day"] .mp-courtyard { fill: #EFF3E8; stroke: #7E966C; stroke-width: 1; }
+[data-theme="day"] .mp-road-casing-lg { fill: none; stroke: #C4B08D; stroke-width: 30; stroke-linecap: round; }
+[data-theme="day"] .mp-road-fill-lg { fill: none; stroke: #FFFDF8; stroke-width: 26; stroke-linecap: round; }
+[data-theme="day"] .mp-road-center-dash { fill: none; stroke: #C69E57; stroke-width: 1.3; stroke-dasharray: 8 8; opacity: 0.75; }
+[data-theme="day"] .mp-road-casing-md { fill: none; stroke: #CBB896; stroke-width: 20; stroke-linecap: round; }
+[data-theme="day"] .mp-road-fill-md { fill: none; stroke: #FCF7EC; stroke-width: 16; stroke-linecap: round; }
+[data-theme="day"] .mp-road-casing-sm { fill: none; stroke: #CEBC9D; stroke-width: 12; stroke-linecap: round; stroke-linejoin: round; }
+[data-theme="day"] .mp-road-fill-sm { fill: none; stroke: #FBF5E8; stroke-width: 9; stroke-linecap: round; stroke-linejoin: round; }
+[data-theme="day"] .mp-road-casing-xs { fill: none; stroke: #CEBC9D; stroke-width: 8; }
+[data-theme="day"] .mp-road-fill-xs { fill: none; stroke: #FBF5E8; stroke-width: 6; }
+[data-theme="day"] .mp-road-label-lg { fill: #4E3B1E; }
+[data-theme="day"] .mp-road-label { fill: #4E3B1E; }
+[data-theme="day"] .mp-road-label-sm { fill: #6B5738; }
+[data-theme="day"] .mp-sublabel { fill: #4E3B1E; }
+[data-theme="day"] .mp-sublabel-muted { fill: #7A6748; }
+[data-theme="day"] .mp-edge-hint { fill: #6E5225; opacity: 0.9; }
+[data-theme="day"] .mp-underpass { fill: #1A5663; stroke: #0F3A43; stroke-width: 1; }
+[data-theme="day"] .mp-underpass-text { fill: #FFFFFF !important; }
+[data-theme="day"] .mp-compass-bg { fill: #FBF6EC; stroke: #9D7739; }
+[data-theme="day"] .mp-compass-north { fill: #164E5B; }
+[data-theme="day"] .mp-compass-n { fill: #3E2D14; }
+[data-theme="day"] .mp-scale { color: #5C4622; }
+
+/* Route Animation */
+@keyframes routeDashFlow {
+  to { stroke-dashoffset: -28; }
+}
+.map-route-animated {
+  animation: routeDashFlow 1.6s linear infinite;
+}
+
+@keyframes pinPulse {
+  0% { r: 22; opacity: 0.45; }
+  100% { r: 38; opacity: 0; }
+}
+.zone-pulse-ring {
+  animation: pinPulse 1.9s ease-out infinite;
+}
+
+.map-zone-poly {
+  cursor: pointer;
+  transition: fill-opacity 0.18s ease, stroke-width 0.18s ease;
+}
+.map-zone-poly:hover {
+  fill-opacity: 0.34;
+}
+
+.map-zone-node,
+.map-landmark-pin {
+  cursor: pointer;
+  transition: transform 0.16s ease;
+}
+
+.map-zone-node:focus,
+.map-landmark-pin:focus {
+  outline: none;
+}
+
+/* Walking Timeline Strip under Map */
+.map-timeline-wrap {
+  margin-top: 12px;
+  padding: 11px 12px;
+  background: var(--bg-input);
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-sm);
+}
+
+.map-timeline-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 6px;
+  margin-bottom: 8px;
+  font-size: 12.5px;
+}
+
+.map-route-desc {
+  color: var(--ink-muted);
+  font-size: 11.5px;
+}
+
+.map-timeline-steps {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding-bottom: 2px;
+}
+
+.timeline-step-pill {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border-hairline);
+  background: var(--bg-surface);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink-secondary);
+  transition: all 0.15s ease;
+}
+
+.timeline-step-pill:hover {
+  border-color: var(--accent-brass);
+  color: var(--ink-primary);
+}
+
+.timeline-step-pill.active {
+  background: var(--accent-brass);
+  border-color: var(--accent-brass);
+  color: #1A130C;
+}
+
+.timeline-step-num {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: hsla(0, 0%, 50%, 0.2);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  display: grid;
+  place-items: center;
+}
+
+.timeline-step-pill.active .timeline-step-num {
+  background: rgba(0, 0, 0, 0.2);
+}
+
+.timeline-arrow {
+  color: var(--ink-muted);
+  font-size: 12px;
+  flex-shrink: 0;
 }
 
 .map-legend {
   display: flex;
   flex-wrap: wrap;
-  gap: 12px;
-  font-size: 12px;
+  gap: 10px 14px;
+  font-size: 11.5px;
   color: var(--ink-secondary);
   margin-top: 10px;
 }
@@ -2054,23 +2375,84 @@ button {
   margin-right: 5px;
 }
 
-.bazaar-svg {
-  width: 100%;
-  height: auto;
-  display: block;
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--border-hairline);
-}
-
-.map-zone-node {
-  cursor: pointer;
+.legend-dot.legend-square {
+  border-radius: 2px;
 }
 
 .zone-detail-card {
-  padding: 20px;
+  padding: 18px;
   display: flex;
   flex-direction: column;
   gap: 11px;
+  position: sticky;
+  top: 116px;
+}
+
+.zone-meta-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 11.5px;
+  color: var(--ink-muted);
+}
+
+.zone-meta-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  border-radius: 4px;
+  background: var(--bg-input);
+  border: 1px solid var(--border-hairline);
+}
+
+.zone-thumb-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.zone-thumb-item {
+  display: grid;
+  grid-template-columns: 56px 1fr;
+  gap: 9px;
+  align-items: center;
+  padding: 6px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-hairline);
+  background: var(--bg-input);
+  text-align: left;
+  transition: border-color 0.15s ease;
+}
+
+.zone-thumb-item:hover {
+  border-color: var(--accent-brass);
+}
+
+.zone-thumb-item img {
+  width: 56px;
+  height: 42px;
+  object-fit: cover;
+  border-radius: 4px;
+}
+
+.zone-thumb-name {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--ink-primary);
+  display: block;
+  line-height: 1.25;
+}
+
+.zone-thumb-price {
+  font-size: 11px;
+  color: var(--accent-brass);
+  font-family: var(--font-mono);
+  font-weight: 600;
+}
+
+[data-theme="day"] .zone-thumb-price {
+  color: var(--accent-nile);
 }
 
 .zone-inflation-pill {
@@ -3000,6 +3382,19 @@ button {
 
   .budget-banner {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .zone-detail-card {
+    position: static;
+  }
+
+  .map-toolbar {
+    align-items: flex-start;
+  }
+
+  .map-tool-actions {
+    width: 100%;
+    justify-content: space-between;
   }
 }
 
