@@ -1,0 +1,9 @@
+{
+  "name": "埃及哈利利市集採購全書 2026",
+  "short_name": "哈利利採購全書",
+  "description": "埃及開羅哈利利市集 30 項必買清單、殺價計算機、真假檢驗與阿語大字卡，支援離線使用。",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#F5EFE3",
+  "theme_color": "#164E5B"
+}

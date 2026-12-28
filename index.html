@@ -1,0 +1,488 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>埃及哈利利市集採購全書 2026｜最低價買最好工藝・殺價計算機與防坑指南</title>
+  <meta name="description" content="2026 最新埃及開羅哈利利市集 (Khan el-Khalili) 完整購買清單大全！收錄 30 項必買工藝與避雷警告、EGP/TWD/USD 即時匯率與三段底價、現場殺價計算機、Jordi 明碼標價攻略、真假貨鑑別清單、阿語殺價卡與東阿拉伯數字解碼器。" />
+  <meta name="theme-color" content="#164E5B" />
+  <meta property="og:title" content="埃及哈利利市集採購全書 2026｜用最低價格買到最好東西" />
+  <meta property="og:description" content="30 項必買清單與真假鑑別、現場殺價計算機、市集分區防坑地圖、Jordi/Galal 明碼店導航與阿語殺價大字卡。" />
+  <meta property="og:type" content="website" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23164E5B'/%3E%3Ctext x='32' y='44' text-anchor='middle' font-size='34' font-family='serif' fill='%23F7F3EA'%3E%D8%AE%3C/text%3E%3C/svg%3E" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=JetBrains+Mono:wght@500;700&family=Noto+Sans+TC:wght@400;500;600;700&family=Noto+Serif+TC:wght@600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- Sticky Top Header & Navigation -->
+  <header class="topbar">
+    <div class="container">
+      <div class="topbar-inner">
+        <button id="brand-home-btn" class="brand" type="button" aria-label="回到頂部">
+          <span class="brand-mark" aria-hidden="true">خ</span>
+          <span>
+            <span class="brand-title">哈利利市集採購全書</span>
+            <span class="brand-sub">Khan el-Khalili Field Guide · 2026</span>
+          </span>
+        </button>
+
+        <div class="topbar-controls">
+          <div class="currency-switcher" role="group" aria-label="切換顯示幣別">
+            <button type="button" class="currency-btn active" data-currency="EGP" id="cur-egp">EGP 埃鎊</button>
+            <button type="button" class="currency-btn" data-currency="TWD" id="cur-twd">TWD 台幣</button>
+            <button type="button" class="currency-btn" data-currency="USD" id="cur-usd">USD 美金</button>
+          </div>
+          <button type="button" id="open-rates-btn" class="rate-settings-btn" title="調整自訂匯率">
+            <span id="rate-badge-text" class="mono">1 TWD≈1.6 EGP</span>
+            <span aria-hidden="true">⚙</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <nav class="nav-strip" aria-label="主要功能選單">
+      <div class="container">
+        <div class="nav-tabs" role="tablist">
+          <button type="button" role="tab" class="nav-tab active" id="tab-btn-catalog" data-tab="catalog" aria-selected="true">
+            採購大全 <span class="nav-badge" id="catalog-count-badge">30</span>
+          </button>
+          <button type="button" role="tab" class="nav-tab" id="tab-btn-haggle" data-tab="haggle" aria-selected="false">
+            殺價計算機
+          </button>
+          <button type="button" role="tab" class="nav-tab" id="tab-btn-map" data-tab="map" aria-selected="false">
+            分區地圖・良心店・防坑
+          </button>
+          <button type="button" role="tab" class="nav-tab" id="tab-btn-arabic" data-tab="arabic" aria-selected="false">
+            阿語殺價卡 ＆ 數字解碼
+          </button>
+          <button type="button" role="tab" class="nav-tab" id="tab-btn-checklist" data-tab="checklist" aria-selected="false">
+            我的清單與預算 <span class="nav-badge" id="checklist-count-badge">0</span>
+          </button>
+        </div>
+      </div>
+    </nav>
+  </header>
+
+  <!-- Editorial Hero -->
+  <section class="hero" aria-label="市集採購總覽">
+    <div class="container">
+      <div class="hero-frame">
+        <div class="hero-copy">
+          <div>
+            <p class="hero-kicker">開羅伊斯蘭老城 · 600 年市集實戰手冊</p>
+            <h1>用最低價格，買到最純粹的哈利利市集好物</h1>
+            <p class="hero-lead">
+              哈利利市集 (Khan el-Khalili) 懲罰趕時間的觀光客，獎賞懂行情的內行人。這份隨身網頁大全整理了 <strong>2026 年最新埃鎊實測成交價</strong>、<strong>真假貨現場檢驗法</strong>、<strong>明碼標價錨點店</strong>與<strong>即時殺價劇本</strong>，支援手機離線使用。
+            </p>
+          </div>
+
+          <div class="hero-actions">
+            <button type="button" class="btn btn-primary" id="hero-start-haggle">開啟現場殺價計算機</button>
+            <button type="button" class="btn btn-secondary" id="hero-load-pack">一鍵載入新手必買清單</button>
+            <button type="button" class="btn btn-ghost" id="hero-go-shops">看明碼標價良心店</button>
+          </div>
+
+          <div class="hero-stats">
+            <div>
+              <span class="hero-stat-num">30 項</span>
+              <span class="hero-stat-label">8 大類精選與避雷</span>
+            </div>
+            <div>
+              <span class="hero-stat-num">50–70%</span>
+              <span class="hero-stat-label">對照開價平均省幅</span>
+            </div>
+            <div>
+              <span class="hero-stat-num">6 間</span>
+              <span class="hero-stat-label">免殺價良心基準店</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="hero-media">
+          <img src="assets/hero-bazaar.jpg" alt="開羅哈利利市集黃昏拱門與手工黃銅燈籠、香料籃街景" loading="eager" />
+          <div class="hero-caption">
+            <span><strong>黃金逛街時段：</strong>上午 9:30–11:30 少人好挑，或 17:00 後賞點燈夜景</span>
+            <span class="mono">30.047°N</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 3 Golden Rules -->
+      <div class="rules-strip">
+        <article class="rule-item">
+          <span class="rule-num">01</span>
+          <div>
+            <h2>先越過前 200 公尺觀光區</h2>
+            <p>廣場入口滿是中國製塑膠與香蕉葉假貨。走過前段直奔明碼店與深巷工坊，品質翻倍、價格腰斬。</p>
+          </div>
+        </article>
+        <article class="rule-item">
+          <span class="rule-num">02</span>
+          <div>
+            <h2>先逛 Jordi / Galal 定錨底價</h2>
+            <p>第一站先逛市集內知名的明碼標價店，把合理市價記在心裡，再去巷弄談價就絕不會被浮報 4 倍。</p>
+          </div>
+        </article>
+        <article class="rule-item">
+          <span class="rule-num">03</span>
+          <div>
+            <h2>只用埃鎊 (EGP) 現金 ＋ 備小鈔</h2>
+            <p>開價先砍至 25%–35%，確認單位是「埃鎊非美金」。多備 20/50/100 埃鎊小鈔，避免找錢陷阱。</p>
+          </div>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- Main Tabbed Content -->
+  <main class="main-content">
+    <div class="container">
+
+      <!-- ===============================================================
+           PANEL 1: MASTER BUYING CATALOG (採購大全)
+           =============================================================== -->
+      <section id="panel-catalog" class="tab-panel active" role="tabpanel" aria-labelledby="tab-btn-catalog">
+        <div class="section-header">
+          <div>
+            <h2 class="section-title">哈利利市集 30 項購買清單大全</h2>
+            <p class="section-desc">點擊任意商品即可展開「真假貨現場檢驗勾選表」、「推薦購買巷弄」與「專屬殺價策略」。</p>
+          </div>
+        </div>
+
+        <div class="catalog-toolbar">
+          <div class="toolbar-top">
+            <div class="search-box">
+              <span class="search-icon" aria-hidden="true">⌕</span>
+              <input type="search" id="catalog-search" placeholder="搜尋品項、材質、關鍵字（如：紙莎草、925、Jordi、洛神花、燈籠）..." aria-label="搜尋購買清單" />
+            </div>
+
+            <select id="catalog-sort" class="select-control" aria-label="排序方式">
+              <option value="recommended">排序：專家推薦度 (S → A)</option>
+              <option value="price-asc">排序：合理價由低到高</option>
+              <option value="price-desc">排序：合理價由高到低</option>
+              <option value="haggle-margin">排序：殺價空間最大優先</option>
+            </select>
+
+            <div class="quick-filters" role="group" aria-label="快速篩選">
+              <button type="button" class="chip active" data-tier="all" id="tier-all">全部</button>
+              <button type="button" class="chip" data-tier="S" id="tier-s">★ 必買 S 級</button>
+              <button type="button" class="chip" data-tier="fixed" id="tier-fixed">免殺明碼推薦</button>
+              <button type="button" class="chip chip-danger" data-tier="avoid" id="tier-avoid">⚠ 絕對避雷</button>
+            </div>
+          </div>
+
+          <div class="category-strip" id="category-strip" role="group" aria-label="商品分類"></div>
+        </div>
+
+        <div class="catalog-meta">
+          <span id="catalog-result-count">顯示 30 項商品</span>
+          <span>價格三色說明：<strong style="color: var(--accent-olive);">綠＝在地地板神價</strong> ｜ <strong style="color: var(--accent-nile);">藍＝理想成交價</strong> ｜ <strong style="color: var(--accent-terracotta);">紅＝常見開價</strong></span>
+        </div>
+
+        <div id="catalog-grid" class="item-grid"></div>
+
+        <!-- Editorial Quality Craftsmanship Spotlight -->
+        <div class="editorial-duo" aria-label="真品工藝視覺指南">
+          <article class="editorial-photo-card">
+            <img src="assets/craft-treasures.jpg" alt="手工描金玻璃香水瓶、真纖維紙莎草、透光蜂蜜雪花石膏碗與洛神花番紅花" loading="lazy" />
+            <div class="editorial-photo-body">
+              <h3>一眼辨別：紙莎草、雪花石膏與香精</h3>
+              <p>真紙莎草迎光可見縱橫蘆葦纖維且彎折不斷；真雪花石膏用手機閃光燈貼底會透出溫潤蜂蜜石紋；買純香精務必緊盯老闆現場從大瓶抽裝防稀釋。</p>
+            </div>
+          </article>
+          <article class="editorial-photo-card">
+            <img src="assets/craft-metalwork.jpg" alt="手工鑿花黃銅燈籠、紅銅錘紋雕花托盤、925純銀象形文字王名框與埃及長絨棉圍巾" loading="lazy" />
+            <div class="editorial-photo-body">
+              <h3>百年工藝精華：銅器、銀飾與埃及棉</h3>
+              <p>手工紅銅盤背面必有密集手工敲擊點；925 純銀王名框務必檢視官方 925 鋼印且只殺工錢；真 100% 埃及長絨棉圍巾柔軟帶絲光，還能順便包易碎品防撞！</p>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <!-- ===============================================================
+           PANEL 2: LIVE HAGGLING CALCULATOR (現場殺價計算機)
+           =============================================================== -->
+      <section id="panel-haggle" class="tab-panel" role="tabpanel" aria-labelledby="tab-btn-haggle">
+        <div class="section-header">
+          <div>
+            <h2 class="section-title">現場殺價計算機 ＆ 四步談判劇本</h2>
+            <p class="section-desc">站在攤位前直接輸入老闆開價，系統依所在區域與 2026 真實行情立刻算出「首輪反擊價」、「成交目標」與「轉身止損線」。</p>
+          </div>
+        </div>
+
+        <div class="haggle-layout">
+          <div class="panel-card">
+            <h3>1. 輸入現場報價情境</h3>
+
+            <div class="form-group">
+              <label class="form-label" for="haggle-item-select">
+                <span>對應商品（選填，可自動校準真實行情）</span>
+              </label>
+              <select id="haggle-item-select" class="select-control" style="width: 100%;"></select>
+            </div>
+
+            <div class="form-group">
+              <label class="form-label" for="haggle-ask-input">
+                <span>老闆開價（單件，單位：EGP 埃及鎊）</span>
+                <span class="form-hint" id="haggle-ask-fx">≈ NT$ 750 / $24</span>
+              </label>
+              <input type="number" id="haggle-ask-input" class="input-lg" min="0" step="10" value="1200" inputmode="numeric" />
+              <div class="quick-ask-row" aria-label="快速填入常見開價">
+                <button type="button" class="quick-num-btn" data-ask="200">200</button>
+                <button type="button" class="quick-num-btn" data-ask="500">500</button>
+                <button type="button" class="quick-num-btn" data-ask="800">800</button>
+                <button type="button" class="quick-num-btn" data-ask="1200">1,200</button>
+                <button type="button" class="quick-num-btn" data-ask="2000">2,000</button>
+                <button type="button" class="quick-num-btn" data-ask="3500">3,500</button>
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label class="form-label" for="haggle-qty-input">
+                <span>打算一次買幾件？（買 2 件以上自動啟動打包折扣！）</span>
+              </label>
+              <input type="number" id="haggle-qty-input" class="select-control mono" style="width: 120px; font-weight: 700;" min="1" max="50" value="1" />
+            </div>
+
+            <div class="form-group" style="margin-bottom: 0;">
+              <span class="form-label">你目前所在的市集區域</span>
+              <div class="zone-radio-grid" id="haggle-zone-grid">
+                <button type="button" class="zone-radio-btn" data-zone="entrance">
+                  <strong>入口前 200m 觀光區</strong>
+                  <span>浮報 3.5–5 倍，下手要最狠</span>
+                </button>
+                <button type="button" class="zone-radio-btn active" data-zone="middle">
+                  <strong>市集中段一般店舖</strong>
+                  <span>浮報 2–3 倍，標準殺價區</span>
+                </button>
+                <button type="button" class="zone-radio-btn" data-zone="deep">
+                  <strong>在地深巷／工坊直營</strong>
+                  <span>浮報 1.3–1.8 倍，友善議價</span>
+                </button>
+                <button type="button" class="zone-radio-btn" data-zone="gold">
+                  <strong>金銀珠寶街</strong>
+                  <span>按克重計價，專殺工錢</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div class="panel-card" id="haggle-output-card">
+            <h3>2. 即時反擊數字 ＆ 實戰劇本</h3>
+            <div id="haggle-result-container"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===============================================================
+           PANEL 3: ZONE MAP, HONEST SHOPS & SCAM DEFENSE
+           =============================================================== -->
+      <section id="panel-map" class="tab-panel" role="tabpanel" aria-labelledby="tab-btn-map">
+        <div class="section-header">
+          <div>
+            <h2 class="section-title">哈利利分區攻略地圖 ＆ 最佳動線</h2>
+            <p class="section-desc">點擊地圖上任一分區節點，查看該區「浮報倍數」、「必買品項」與「省錢動線」。建議順序：A 路過 → B 定錨 → D 金銀 → E 香料 → F 銅器 → G 織品 → C 咖啡歇腳！</p>
+          </div>
+        </div>
+
+        <div class="map-shell">
+          <div class="map-canvas-wrap">
+            <svg class="bazaar-svg" viewBox="0 0 720 340" role="img" aria-label="哈利利市集分區攻略動線圖" id="bazaar-map-svg">
+              <!-- Base Alleys / Street Structure -->
+              <rect x="0" y="0" width="720" height="340" fill="#F2ECE0" />
+              <!-- Landmark bands -->
+              <rect x="20" y="22" width="175" height="296" rx="10" fill="#F8E7E3" stroke="#E0BDB4" stroke-dasharray="5 4" />
+              <text x="108" y="42" text-anchor="middle" font-size="11.5" font-weight="700" fill="#9E3B2B">入口觀光區（勿久留）</text>
+
+              <rect x="210" y="22" width="145" height="296" rx="10" fill="#E8F1EC" stroke="#B6D1C2" />
+              <text x="282" y="42" text-anchor="middle" font-size="11.5" font-weight="700" fill="#225B3B">明碼錨點 &amp; 咖啡區</text>
+
+              <rect x="370" y="22" width="330" height="296" rx="10" fill="#E9F0F2" stroke="#B7CDD3" />
+              <text x="535" y="42" text-anchor="middle" font-size="11.5" font-weight="700" fill="#164E5B">真正的 600 年開羅工藝深巷（低價高質寶庫）</text>
+
+              <!-- Recommended Route Arrows -->
+              <path d="M 110 78 L 265 120 L 425 85 L 455 205 L 610 120 L 615 255 L 245 235"
+                    fill="none" stroke="#B37B2B" stroke-width="2.5" stroke-dasharray="6 5" opacity="0.8" />
+
+              <!-- Street labels -->
+              <text x="535" y="306" text-anchor="middle" font-size="11" fill="#5C5147">← 往 Al-Hussein 廣場　　　Al-Muizz 歷史大街 / Al-Azhar 方向 →</text>
+
+              <!-- Interactive Zone Nodes rendered by JS into this group -->
+              <g id="map-nodes-layer"></g>
+            </svg>
+            <div class="map-legend">
+              <span><i class="legend-dot" style="background: #B84A32;"></i>高浮報警戒區（只看不買）</span>
+              <span><i class="legend-dot" style="background: #2A6A47;"></i>高 CP 值／明碼標價／深巷底價</span>
+              <span><i class="legend-dot" style="background: #B37B2B;"></i>需技巧對半殺價區</span>
+              <span><i class="legend-dot" style="background: #164E5B;"></i>中場休息據點</span>
+            </div>
+          </div>
+
+          <div class="zone-detail-card" id="zone-detail-card"></div>
+        </div>
+
+        <!-- Honest Fixed-Price Shops -->
+        <div class="section-header" id="honest-shops-anchor">
+          <div>
+            <h2 class="section-title">懶人救星：6 間良心明碼標價 ＆ 透明計價名店</h2>
+            <p class="section-desc">不想跟每家攤販耗神鬥智？先逛這幾間「明碼標價」良心店，價格已經非常貼近當地合理底價，還零假貨風險！</p>
+          </div>
+        </div>
+        <div class="shops-grid" id="honest-shops-grid"></div>
+
+        <!-- 8 Classic Scams -->
+        <div class="section-header">
+          <div>
+            <h2 class="section-title">哈利利 8 大經典坑客套路 ＆ 反制手冊</h2>
+            <p class="section-desc">進市集前花 2 分鐘讀完這 8 招，就能避開 99% 旅客在開羅踩過的雷。</p>
+          </div>
+        </div>
+        <div class="scams-grid" id="scams-grid"></div>
+      </section>
+
+      <!-- ===============================================================
+           PANEL 4: EGYPTIAN ARABIC PHRASE CARDS & NUMERAL DECODER
+           =============================================================== -->
+      <section id="panel-arabic" class="tab-panel" role="tabpanel" aria-labelledby="tab-btn-arabic">
+        <div class="section-header">
+          <div>
+            <h2 class="section-title">埃及阿語殺價大字卡 ＆ 東阿拉伯數字解碼器</h2>
+            <p class="section-desc">講出 3 句開羅口語，立刻從「肥羊觀光客」升級為「懂行旅人」。點擊任一卡片即可「全螢幕放大給老闆看」或語音朗讀。</p>
+          </div>
+        </div>
+
+        <!-- Eastern Arabic Numerals Interactive Decoder -->
+        <div class="decoder-card">
+          <div>
+            <h3>在地深巷必備：東阿拉伯數字解碼器</h3>
+            <p>
+              走進 Al-Azhar 與香料深巷時，老闆標給開羅當地人的真實超低價常寫成「東阿拉伯數字 (٠١٢٣٤٥٦٧٨٩)」（由左至右閱讀，如 <span class="arabic-text" style="color: #F4D38B; font-size: 19px;">١٥٠</span> = 150）。點按右方按鍵立即幫你解碼並換算台幣／美金！
+            </p>
+            <div class="decoder-display">
+              <div class="decoder-arabic-readout" id="decoder-ar-out">١٥٠</div>
+              <div class="decoder-converted">
+                <span class="decoder-egp" id="decoder-egp-out">150 EGP</span>
+                <span class="decoder-fx" id="decoder-fx-out">≈ NT$ 94 · $3.0</span>
+              </div>
+            </div>
+            <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+              <button type="button" class="btn btn-brass btn-sm" id="decoder-send-haggle">帶入殺價計算機</button>
+              <button type="button" class="btn btn-sm" style="background: rgba(255,255,255,0.12); color: #fff;" id="decoder-backspace">← 刪除一碼</button>
+              <button type="button" class="btn btn-sm" style="background: rgba(255,255,255,0.12); color: #fff;" id="decoder-clear">清空</button>
+            </div>
+          </div>
+
+          <div class="arabic-keypad" id="arabic-keypad" role="group" aria-label="東阿拉伯數字鍵盤"></div>
+        </div>
+
+        <div class="phrases-grid" id="phrases-grid"></div>
+      </section>
+
+      <!-- ===============================================================
+           PANEL 5: PERSONAL CHECKLIST, BUDGET & SAVINGS TRACKER
+           =============================================================== -->
+      <section id="panel-checklist" class="tab-panel" role="tabpanel" aria-labelledby="tab-btn-checklist">
+        <div class="section-header">
+          <div>
+            <h2 class="section-title">我的個人採購清單 ＆ 殺價戰績表</h2>
+            <p class="section-desc">自動儲存於瀏覽器離線空間 (localStorage)。勾選已買品項並填寫實付埃鎊，即時計算剩餘預算與省下金額！</p>
+          </div>
+          <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+            <button type="button" class="btn btn-secondary btn-sm" id="export-md-btn">複製 Markdown 清單</button>
+            <button type="button" class="btn btn-secondary btn-sm" id="print-guide-btn">列印隨身小抄</button>
+            <button type="button" class="btn btn-danger-ghost btn-sm" id="clear-checklist-btn">清空清單</button>
+          </div>
+        </div>
+
+        <!-- Budget Summary Banner -->
+        <div class="budget-banner" id="budget-banner"></div>
+
+        <!-- Budget Meter -->
+        <div class="budget-bar-wrap">
+          <div class="budget-bar-header">
+            <label for="budget-egp-input" style="font-weight: 600; font-size: 14px;">
+              設定我的哈利利總預算 (EGP)：
+              <input type="number" id="budget-egp-input" class="select-control mono" style="width: 120px; margin-left: 6px; font-weight: 700;" min="0" step="100" value="5000" />
+              <span id="budget-fx-hint" class="mono" style="margin-left: 8px; font-size: 12.5px; color: var(--ink-muted);"></span>
+            </label>
+            <span id="budget-status-text" class="mono" style="font-size: 13px; font-weight: 700;"></span>
+          </div>
+          <div class="budget-track">
+            <div class="budget-fill" id="budget-fill-bar" style="width: 0%;"></div>
+          </div>
+        </div>
+
+        <!-- One-Click Curated Starter Packs -->
+        <div class="pack-row" id="preset-packs-row"></div>
+
+        <!-- Add Custom Item Form -->
+        <form class="custom-add-form" id="custom-item-form">
+          <input type="text" id="custom-item-name" placeholder="新增自訂想買的品項（例如：阿斯旺手工陶杯）" style="flex: 1 1 220px;" required />
+          <input type="number" id="custom-item-target" placeholder="目標單價 (EGP)" min="0" step="10" style="width: 150px;" class="mono" />
+          <input type="number" id="custom-item-qty" value="1" min="1" max="50" style="width: 78px;" class="mono" aria-label="數量" />
+          <button type="submit" class="btn btn-primary btn-sm">＋ 加入清單</button>
+        </form>
+
+        <div id="checklist-container" class="checklist-items"></div>
+      </section>
+    </div>
+  </main>
+
+  <!-- Footer -->
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div>
+        <strong>哈利利市集採購全書 (Khan el-Khalili Field Guide 2026)</strong><br />
+        價格區間綜合 2025–2026 開羅在地行情與實測整理，實際成交依工藝細緻度、匯率波動與當日淡旺季微調。
+      </div>
+      <div>
+        純靜態開源網頁・支援 GitHub Pages 一鍵部署與手機離線使用
+      </div>
+    </div>
+  </footer>
+
+  <!-- Modal 1: Item Quality Inspection & Details -->
+  <div class="modal-backdrop" id="item-modal" role="dialog" aria-modal="true" aria-labelledby="item-modal-title">
+    <div class="modal-dialog" id="item-modal-content"></div>
+  </div>
+
+  <!-- Modal 2: Custom Exchange Rate Settings -->
+  <div class="modal-backdrop" id="rate-modal" role="dialog" aria-modal="true" aria-labelledby="rate-modal-title">
+    <div class="modal-dialog" style="max-width: 440px;">
+      <div class="modal-header">
+        <div>
+          <h3 id="rate-modal-title" style="margin: 0; font-family: var(--font-display);">自訂即時匯率設定</h3>
+          <p style="margin: 4px 0 0; font-size: 13px; color: var(--ink-muted);">依出發當日實際換匯匯率調整，全站價格即時更新。</p>
+        </div>
+        <button type="button" class="modal-close" id="close-rate-modal" aria-label="關閉">×</button>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="rate-twd-input">1 TWD (台幣) ＝ 多少 EGP (埃鎊)</label>
+        <input type="number" id="rate-twd-input" class="input-lg" step="0.01" min="0.1" value="1.60" />
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="rate-usd-input">1 USD (美金) ＝ 多少 EGP (埃鎊)</label>
+        <input type="number" id="rate-usd-input" class="input-lg" step="0.5" min="1" value="50.0" />
+      </div>
+      <div style="display: flex; gap: 8px; justify-content: flex-end; margin-top: 18px;">
+        <button type="button" class="btn btn-ghost btn-sm" id="reset-rates-btn">恢復 2026 基準</button>
+        <button type="button" class="btn btn-primary" id="save-rates-btn">套用匯率</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal 3: Fullscreen Show-to-Vendor Arabic Card -->
+  <div class="modal-backdrop" id="vendor-modal" role="dialog" aria-modal="true" aria-label="阿語大字顯示卡">
+    <div class="modal-dialog vendor-card-dialog" id="vendor-modal-content"></div>
+  </div>
+
+  <!-- Toast -->
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
