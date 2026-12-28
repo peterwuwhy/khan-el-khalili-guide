@@ -1,5 +1,5 @@
 /**
- * 埃及哈利利市集採購全書 — 互動應用程式控制器
+ * 埃及哈利利市集採購全書 — 互動應用程式控制器 (v2 Street-Ready UX & Dual Bazaar Theme)
  */
 
 import {
@@ -22,20 +22,25 @@ import {
   filterAndSortItems,
   computeChecklistSummary,
   exportChecklistMarkdown,
+  buildCounterOfferCard,
 } from './logic.js';
 
-const STORAGE_KEY = 'khan_el_khalili_guide_v1';
+const STORAGE_KEY = 'khan_el_khalili_guide_v2';
 
 // ==================== Application State ====================
 const state = {
+  theme: 'night', // 'night' (哈利利燈籠夜景) | 'day' (開羅白晝砂岩)
+  heroCollapsed: false,
   activeTab: 'catalog',
   currency: 'EGP', // 'EGP' | 'TWD' | 'USD'
   rates: { ...DEFAULT_RATES },
+  quickAskEgp: 1000,
   catalog: {
     category: 'all',
     search: '',
     tierOnly: 'all',
     sortBy: 'recommended',
+    viewMode: 'cards', // 'cards' | 'table'
   },
   haggle: {
     itemId: '',
@@ -47,15 +52,18 @@ const state = {
   decoderDigits: '١٥٠',
   decoderIsSample: true,
   budgetEgp: 5000,
-  checklist: [], // { uid, itemId?, customName?, customTargetEgp?, qty, purchased, actualPaidEgp }
-  checkedQualityMap: {}, // { `${itemId}-${idx}`: true }
+  checklist: [],
+  checkedQualityMap: {},
 };
 
 function loadState() {
   try {
-    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
+    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || localStorage.getItem('khan_el_khalili_guide_v1') || 'null');
     if (!saved || typeof saved !== 'object') return;
+    if (['night', 'day'].includes(saved.theme)) state.theme = saved.theme;
+    if (typeof saved.heroCollapsed === 'boolean') state.heroCollapsed = saved.heroCollapsed;
     if (['EGP', 'TWD', 'USD'].includes(saved.currency)) state.currency = saved.currency;
+    if (['cards', 'table'].includes(saved.viewMode)) state.catalog.viewMode = saved.viewMode;
     if (saved.rates && saved.rates.EGP_PER_TWD > 0 && saved.rates.EGP_PER_USD > 0) {
       state.rates = { ...DEFAULT_RATES, ...saved.rates };
     }
@@ -69,7 +77,7 @@ function loadState() {
       state.checkedQualityMap = saved.checkedQualityMap;
     }
   } catch {
-    // Ignore storage read errors in restricted environments
+    // Ignore storage read errors
   }
 }
 
@@ -78,7 +86,10 @@ function saveState() {
     localStorage.setItem(
       STORAGE_KEY,
       JSON.stringify({
+        theme: state.theme,
+        heroCollapsed: state.heroCollapsed,
         currency: state.currency,
+        viewMode: state.catalog.viewMode,
         rates: state.rates,
         budgetEgp: state.budgetEgp,
         checklist: state.checklist,
@@ -86,7 +97,7 @@ function saveState() {
       })
     );
   } catch {
-    // Ignore quota/storage errors
+    // Ignore quota errors
   }
 }
 
@@ -107,7 +118,7 @@ function showToast(msg) {
   el.textContent = msg;
   el.classList.add('show');
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => el.classList.remove('show'), 2400);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 2300);
 }
 
 function fmt(egp) {
@@ -146,8 +157,146 @@ function addCatalogItemToChecklist(itemId, qty = 1, actualPaidEgp = '') {
 }
 
 function updateChecklistBadge() {
-  const badge = document.getElementById('checklist-count-badge');
-  if (badge) badge.textContent = String(state.checklist.length);
+  const count = state.checklist.length;
+  const topBadge = document.getElementById('checklist-count-badge');
+  if (topBadge) topBadge.textContent = String(count);
+
+  const dockBadge = document.getElementById('dock-checklist-badge');
+  if (dockBadge) {
+    dockBadge.textContent = String(count);
+    dockBadge.style.display = count > 0 ? 'grid' : 'none';
+  }
+}
+
+// ==================== Dual Khan el-Khalili Theme ====================
+function applyTheme(theme) {
+  state.theme = theme === 'day' ? 'day' : 'night';
+  document.documentElement.setAttribute('data-theme', state.theme);
+
+  const icon = document.getElementById('theme-toggle-icon');
+  const label = document.getElementById('theme-toggle-label');
+  const metaTheme = document.getElementById('meta-theme-color');
+
+  if (state.theme === 'night') {
+    if (icon) icon.textContent = '🌙';
+    if (label) label.textContent = '燈籠夜';
+    if (metaTheme) metaTheme.setAttribute('content', '#1B140E');
+  } else {
+    if (icon) icon.textContent = '☀️';
+    if (label) label.textContent = '砂岩晝';
+    if (metaTheme) metaTheme.setAttribute('content', '#F5EFE3');
+  }
+  renderBazaarMap();
+}
+
+function applyHeroCollapsed(collapsed) {
+  state.heroCollapsed = Boolean(collapsed);
+  const hero = document.getElementById('hero-section');
+  const btn = document.getElementById('hero-collapse-toggle');
+  const text = document.getElementById('hero-toggle-text');
+  if (hero) hero.classList.toggle('is-collapsed', state.heroCollapsed);
+  if (btn) btn.setAttribute('aria-expanded', String(!state.heroCollapsed));
+  if (text) {
+    text.textContent = state.heroCollapsed
+      ? '展開市集導覽橫幅 ▼'
+      : '收合橫幅（純實戰模式）▲';
+  }
+}
+
+// ==================== ⚡ Instant Street Command Bar ====================
+function initStreetCommandBar() {
+  const quickInput = document.getElementById('quick-ask-input');
+  if (quickInput) {
+    quickInput.value = state.quickAskEgp;
+    quickInput.addEventListener('input', () => {
+      state.quickAskEgp = Math.max(0, Number(quickInput.value) || 0);
+      renderStreetCommandBar();
+    });
+  }
+
+  document.getElementById('sq-flash-offer-btn')?.addEventListener('click', () => {
+    const res = calculateHaggleStrategy({
+      askingPriceEgp: state.quickAskEgp,
+      zoneType: 'middle',
+      quantity: 1,
+    });
+    if (!res.valid) {
+      showToast('請先輸入老闆喊價 (EGP)');
+      quickInput?.focus();
+      return;
+    }
+    const card = buildCounterOfferCard(res.openingCounter, state.rates);
+    openVendorCard({
+      badge: 'COUNTER-OFFER · 亮出首輪反擊價',
+      arabic: card.arabic,
+      bigEgp: `${card.amountEgp.toLocaleString('en-US')} EGP`,
+      chinese: card.chinese,
+      phonetic: `${card.phonetic}（${card.fxSummary}）`,
+      roman: card.roman,
+    });
+  });
+
+  document.getElementById('sq-panic-egp')?.addEventListener('click', () => {
+    const p = ARABIC_PHRASES.find((x) => x.id === 'egp-not-usd');
+    if (p) {
+      openVendorCard({
+        badge: '防坑必亮 · EGP ONLY',
+        arabic: p.arabic,
+        bigEgp: 'EGP ONLY · NOT USD',
+        chinese: p.chinese,
+        phonetic: p.phonetic,
+        roman: p.roman,
+      });
+    }
+  });
+
+  document.getElementById('sq-panic-no')?.addEventListener('click', () => {
+    const p = ARABIC_PHRASES.find((x) => x.id === 'no-thanks');
+    if (p) {
+      openVendorCard({
+        badge: '禮貌快閃 · KEEP WALKING',
+        arabic: p.arabic,
+        chinese: p.chinese,
+        phonetic: p.phonetic,
+        roman: p.roman,
+      });
+    }
+  });
+
+  document.getElementById('sq-toggle-digits')?.addEventListener('click', () => {
+    const strip = document.getElementById('arabic-mini-strip');
+    strip?.classList.toggle('open');
+  });
+
+  document.getElementById('sq-open-full-decoder')?.addEventListener('click', () => {
+    switchTab('arabic', { scrollToMain: true });
+  });
+
+  renderStreetCommandBar();
+}
+
+function renderStreetCommandBar() {
+  const openEl = document.getElementById('sq-open');
+  const dealEl = document.getElementById('sq-deal');
+  const stopEl = document.getElementById('sq-stop');
+  if (!openEl || !dealEl || !stopEl) return;
+
+  const res = calculateHaggleStrategy({
+    askingPriceEgp: state.quickAskEgp,
+    zoneType: 'middle',
+    quantity: 1,
+  });
+
+  if (!res.valid) {
+    openEl.textContent = '—';
+    dealEl.textContent = '—';
+    stopEl.textContent = '—';
+    return;
+  }
+
+  openEl.textContent = fmt(res.openingCounter);
+  dealEl.textContent = fmtRange(res.targetMin, res.targetMax);
+  stopEl.textContent = fmt(res.walkAway);
 }
 
 // ==================== Navigation & Currency ====================
@@ -162,6 +311,10 @@ function switchTab(tabId, { scrollToMain = false } = {}) {
     btn.setAttribute('aria-selected', String(isActive));
   });
 
+  document.querySelectorAll('.dock-btn').forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.tab === tabId);
+  });
+
   document.querySelectorAll('.tab-panel').forEach((panel) => {
     panel.classList.toggle('active', panel.id === `panel-${tabId}`);
   });
@@ -173,7 +326,7 @@ function switchTab(tabId, { scrollToMain = false } = {}) {
   if (scrollToMain) {
     const main = document.querySelector('.main-content');
     if (main) {
-      const top = main.getBoundingClientRect().top + window.scrollY - 120;
+      const top = main.getBoundingClientRect().top + window.scrollY - 82;
       window.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
     }
   }
@@ -191,19 +344,20 @@ function setCurrency(currency) {
 function updateRateBadge() {
   const badge = document.getElementById('rate-badge-text');
   if (badge) {
-    badge.textContent = `1 TWD≈${state.rates.EGP_PER_TWD.toFixed(2)} EGP`;
+    badge.textContent = `1:${state.rates.EGP_PER_TWD.toFixed(2)}`;
   }
 }
 
 function renderAllDynamicViews() {
   updateRateBadge();
+  renderStreetCommandBar();
   renderCatalogGrid();
   renderHaggleOutput();
   renderDecoderOutput();
   renderChecklistPanel();
 }
 
-// ==================== Panel 1: Catalog ====================
+// ==================== Panel 1: Catalog (Cards + Ultra-Fast Table) ====================
 function renderCategoryStrip() {
   const container = document.getElementById('category-strip');
   if (!container) return;
@@ -235,98 +389,159 @@ function renderCatalogGrid() {
   }
 
   if (!list.length) {
+    grid.className = 'item-grid';
     grid.innerHTML = `
       <div class="empty-state" style="grid-column: 1 / -1;">
         <p style="margin: 0 0 10px; font-weight: 600;">找不到符合條件的商品</p>
         <button type="button" class="btn btn-secondary btn-sm" id="reset-catalog-filters">重設所有篩選條件</button>
       </div>`;
-    const resetBtn = document.getElementById('reset-catalog-filters');
-    if (resetBtn) {
-      resetBtn.addEventListener('click', () => {
-        state.catalog = { category: 'all', search: '', tierOnly: 'all', sortBy: 'recommended' };
-        document.getElementById('catalog-search').value = '';
-        document.getElementById('catalog-sort').value = 'recommended';
-        document.querySelectorAll('.quick-filters .chip').forEach((c) => {
-          c.classList.toggle('active', c.dataset.tier === 'all');
-        });
-        renderCategoryStrip();
-        renderCatalogGrid();
+    document.getElementById('reset-catalog-filters')?.addEventListener('click', () => {
+      state.catalog = { ...state.catalog, category: 'all', search: '', tierOnly: 'all', sortBy: 'recommended' };
+      document.getElementById('catalog-search').value = '';
+      document.getElementById('catalog-sort').value = 'recommended';
+      document.querySelectorAll('.quick-filters .chip').forEach((c) => {
+        c.classList.toggle('active', c.dataset.tier === 'all');
       });
-    }
+      renderCategoryStrip();
+      renderCatalogGrid();
+    });
     return;
   }
 
-  grid.innerHTML = list
-    .map((item) => {
-      const inList = isInChecklist(item.id);
-      const isAvoid = item.tier === 'AVOID';
-      const maxBar = Math.max(item.touristAskEgp, item.fairMaxEgp, 1);
-      const leftPct = Math.min(92, Math.round((item.fairMinEgp / maxBar) * 100));
-      const widthPct = Math.max(8, Math.min(100 - leftPct, Math.round(((item.fairMaxEgp - item.fairMinEgp) / maxBar) * 100)));
-      const savePct = item.touristAskEgp > 0 ? Math.round(((item.touristAskEgp - item.fairMaxEgp) / item.touristAskEgp) * 100) : 0;
+  // ⚡ Compact Ultra-Fast Price Table View
+  if (state.catalog.viewMode === 'table') {
+    grid.className = 'price-table-wrap';
+    grid.innerHTML = `
+      <table class="price-table">
+        <thead>
+          <tr>
+            <th>品項（點擊看真假檢驗）</th>
+            <th>等級</th>
+            <th>理想成交價</th>
+            <th>常見開價</th>
+            <th style="text-align: right;">動作</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${list
+            .map((item) => {
+              const inList = isInChecklist(item.id);
+              const isAvoid = item.tier === 'AVOID';
+              return `
+                <tr class="${isAvoid ? 'is-avoid-row' : ''}">
+                  <td>
+                    <button type="button" class="tbl-name-btn js-open-detail" data-id="${item.id}">
+                      <span>${escapeHtml(item.name)}</span>
+                      <span class="tbl-sub">${escapeHtml(item.unit)}</span>
+                    </button>
+                  </td>
+                  <td><span class="tier-badge tier-${item.tier}">${escapeHtml(item.tierLabel)}</span></td>
+                  <td class="mono price-fair" style="white-space: nowrap; font-weight: 700;">${fmtRange(item.fairMinEgp, item.fairMaxEgp)}</td>
+                  <td class="mono price-ask" style="white-space: nowrap;">${fmt(item.touristAskEgp)}</td>
+                  <td style="text-align: right; white-space: nowrap;">
+                    <button type="button" class="btn btn-ghost btn-sm js-open-detail" data-id="${item.id}">驗貨</button>
+                    ${
+                      !isAvoid
+                        ? `<button type="button" class="btn ${inList ? 'btn-olive' : 'btn-primary'} btn-sm js-toggle-list" data-id="${item.id}">${inList ? '✓' : '＋'}</button>`
+                        : ''
+                    }
+                  </td>
+                </tr>`;
+            })
+            .join('')}
+        </tbody>
+      </table>`;
+  } else {
+    // Rich Bazaar Card View
+    grid.className = 'item-grid';
+    grid.innerHTML = list
+      .map((item) => {
+        const inList = isInChecklist(item.id);
+        const isAvoid = item.tier === 'AVOID';
+        const maxBar = Math.max(item.touristAskEgp, item.fairMaxEgp, 1);
+        const leftPct = Math.min(92, Math.round((item.fairMinEgp / maxBar) * 100));
+        const widthPct = Math.max(
+          8,
+          Math.min(100 - leftPct, Math.round(((item.fairMaxEgp - item.fairMinEgp) / maxBar) * 100))
+        );
+        const savePct =
+          item.touristAskEgp > 0
+            ? Math.round(((item.touristAskEgp - item.fairMaxEgp) / item.touristAskEgp) * 100)
+            : 0;
+        const easternHint = !isAvoid
+          ? `${encodeEasternArabic(item.fairMinEgp)}–${encodeEasternArabic(item.fairMaxEgp)}`
+          : '';
 
-      return `
-        <article class="item-card ${isAvoid ? 'is-avoid' : ''}" data-item-id="${item.id}">
-          <div class="item-card-head">
-            <div>
-              <h3 class="item-title">${escapeHtml(item.name)}</h3>
-              <p class="item-subtitle">
-                <span>${escapeHtml(item.enName)}</span>
-                <span class="arabic-text" style="color: var(--accent-nile); font-size: 14px;">${escapeHtml(item.arabic)}</span>
+        return `
+          <article class="item-card ${isAvoid ? 'is-avoid' : ''}" data-item-id="${item.id}">
+            <div class="item-card-head">
+              <div>
+                <h3 class="item-title">${escapeHtml(item.name)}</h3>
+                <p class="item-subtitle">
+                  <span>${escapeHtml(item.enName)}</span>
+                  <span class="arabic-text" style="color: var(--accent-nile); font-size: 14px;">${escapeHtml(item.arabic)}</span>
+                </p>
+              </div>
+              <span class="tier-badge tier-${item.tier}">${escapeHtml(item.tierLabel)}</span>
+            </div>
+
+            <div class="price-ledger">
+              <div class="price-ledger-row">
+                <div class="price-col">
+                  <span class="price-col-label">${isAvoid ? '建議花費' : '地板神價'}</span>
+                  <span class="price-col-val price-floor">${isAvoid ? '0' : fmt(item.floorEgp)}</span>
+                </div>
+                <div class="price-col">
+                  <span class="price-col-label">${isAvoid ? '僅當擺飾上限' : '理想成交價'}</span>
+                  <span class="price-col-val price-fair">${fmtRange(item.fairMinEgp, item.fairMaxEgp)}</span>
+                </div>
+                <div class="price-col">
+                  <span class="price-col-label">常見觀光開價</span>
+                  <span class="price-col-val price-ask">${fmt(item.touristAskEgp)}</span>
+                </div>
+              </div>
+              ${
+                !isAvoid
+                  ? `<div class="price-bar-track" aria-hidden="true">
+                       <div class="price-bar-sweet" style="left: ${leftPct}%; width: ${widthPct}%;"></div>
+                     </div>`
+                  : ''
+              }
+              <p class="price-unit-note">
+                <span>計價：${escapeHtml(item.unit)}</span>
+                ${
+                  !isAvoid
+                    ? `<span class="mono" style="color: var(--accent-olive); font-weight: 700;">
+                         <span class="arabic-text" style="color: var(--ink-muted); font-weight: 400; margin-right: 4px;">${easternHint}</span>
+                         ${savePct > 15 ? `省~${savePct}%` : ''}
+                       </span>`
+                    : ''
+                }
               </p>
             </div>
-            <span class="tier-badge tier-${item.tier}">${escapeHtml(item.tierLabel)}</span>
-          </div>
 
-          <div class="price-ledger">
-            <div class="price-ledger-row">
-              <div class="price-col">
-                <span class="price-col-label">${isAvoid ? '建議花費' : '地板神價'}</span>
-                <span class="price-col-val price-floor">${isAvoid ? '0' : fmt(item.floorEgp)}</span>
-              </div>
-              <div class="price-col">
-                <span class="price-col-label">${isAvoid ? '僅當擺飾上限' : '理想成交價'}</span>
-                <span class="price-col-val price-fair">${fmtRange(item.fairMinEgp, item.fairMaxEgp)}</span>
-              </div>
-              <div class="price-col">
-                <span class="price-col-label">常見觀光開價</span>
-                <span class="price-col-val price-ask">${fmt(item.touristAskEgp)}</span>
-              </div>
+            <p class="item-preview-check"><strong>鑑別重點：</strong>${escapeHtml(item.qualityChecks[0])}</p>
+
+            <div class="item-tags">
+              ${item.tags.map((t) => `<span class="tag">${escapeHtml(t)}</span>`).join('')}
             </div>
-            ${
-              !isAvoid
-                ? `<div class="price-bar-track" aria-hidden="true">
-                     <div class="price-bar-sweet" style="left: ${leftPct}%; width: ${widthPct}%;"></div>
-                   </div>`
-                : ''
-            }
-            <p class="price-unit-note">
-              <span>計價：${escapeHtml(item.unit)}</span>
-              ${!isAvoid && savePct > 15 ? `<span class="mono" style="color: var(--accent-olive); font-weight: 700;">可省 ~${savePct}%</span>` : ''}
-            </p>
-          </div>
 
-          <p class="item-preview-check"><strong>鑑別重點：</strong>${escapeHtml(item.qualityChecks[0])}</p>
-
-          <div class="item-tags">
-            ${item.tags.map((t) => `<span class="tag">${escapeHtml(t)}</span>`).join('')}
-          </div>
-
-          <div class="item-card-actions">
-            <button type="button" class="btn btn-secondary btn-sm js-open-detail" data-id="${item.id}">
-              真假檢驗 ＆ 攻略
-            </button>
-            ${
-              isAvoid
-                ? `<button type="button" class="btn btn-danger-ghost btn-sm js-open-detail" data-id="${item.id}">查看避雷原因</button>`
-                : `<button type="button" class="btn ${inList ? 'btn-olive' : 'btn-primary'} btn-sm js-toggle-list" data-id="${item.id}">
-                     ${inList ? '✓ 已在清單 (+1)' : '＋ 加入清單'}
-                   </button>`
-            }
-          </div>
-        </article>`;
-    })
-    .join('');
+            <div class="item-card-actions">
+              <button type="button" class="btn btn-secondary btn-sm js-open-detail" data-id="${item.id}">
+                真假檢驗 ＆ 攻略
+              </button>
+              ${
+                isAvoid
+                  ? `<button type="button" class="btn btn-danger-ghost btn-sm js-open-detail" data-id="${item.id}">查看避雷原因</button>`
+                  : `<button type="button" class="btn ${inList ? 'btn-olive' : 'btn-primary'} btn-sm js-toggle-list" data-id="${item.id}">
+                       ${inList ? '✓ 已在清單 (+1)' : '＋ 加入清單'}
+                     </button>`
+              }
+            </div>
+          </article>`;
+      })
+      .join('');
+  }
 
   grid.querySelectorAll('.js-open-detail').forEach((btn) => {
     btn.addEventListener('click', () => openItemModal(btn.dataset.id));
@@ -357,7 +572,7 @@ function openItemModal(itemId) {
           <span class="tier-badge tier-${item.tier}">${escapeHtml(item.tierLabel)}</span>
           ${zone ? `<span class="tag">${escapeHtml(zone.code)} · ${escapeHtml(zone.name)}</span>` : ''}
         </div>
-        <h3 id="item-modal-title" style="margin: 0; font-family: var(--font-display); font-size: 21px;">${escapeHtml(item.name)}</h3>
+        <h3 id="item-modal-title" style="margin: 0; font-family: var(--font-display); font-size: 20px;">${escapeHtml(item.name)}</h3>
         <p style="margin: 4px 0 0; font-size: 13px; color: var(--ink-muted);">
           ${escapeHtml(item.enName)} · <span class="arabic-text" style="font-size: 16px; color: var(--accent-nile);">${escapeHtml(item.arabic)}</span>
         </p>
@@ -365,7 +580,7 @@ function openItemModal(itemId) {
       <button type="button" class="modal-close" id="close-item-modal" aria-label="關閉">×</button>
     </div>
 
-    <div class="price-ledger" style="margin-bottom: 18px;">
+    <div class="price-ledger" style="margin-bottom: 16px;">
       <div class="price-ledger-row">
         <div class="price-col">
           <span class="price-col-label">地板神價</span>
@@ -407,27 +622,28 @@ function openItemModal(itemId) {
 
     <div class="modal-section">
       <h4>最佳購買巷弄與推薦店家</h4>
-      <p style="margin: 0; font-size: 14px; color: var(--ink-secondary);">${escapeHtml(item.bestSpot)}</p>
+      <p style="margin: 0; font-size: 13.5px; color: var(--ink-secondary);">${escapeHtml(item.bestSpot)}</p>
     </div>
 
     <div class="modal-section">
       <h4>殺價話術與策略</h4>
-      <p style="margin: 0; font-size: 14px; color: var(--ink-secondary);">${escapeHtml(item.haggleTip)}</p>
+      <p style="margin: 0; font-size: 13.5px; color: var(--ink-secondary);">${escapeHtml(item.haggleTip)}</p>
     </div>
 
     <div class="modal-section">
       <h4>打包托運 ＆ 海關提醒</h4>
-      <p style="margin: 0; font-size: 14px; color: var(--ink-secondary);">${escapeHtml(item.packingTip)}</p>
+      <p style="margin: 0; font-size: 13.5px; color: var(--ink-secondary);">${escapeHtml(item.packingTip)}</p>
     </div>
 
-    <div style="display: flex; flex-wrap: wrap; gap: 10px; padding-top: 14px; border-top: 1px solid var(--border-hairline);">
+    <div style="display: flex; flex-wrap: wrap; gap: 9px; padding-top: 13px; border-top: 1px solid var(--border-hairline);">
       ${
         !isAvoid
           ? `<button type="button" class="btn btn-brass" id="modal-send-haggle">帶去殺價計算機</button>
-             <button type="button" class="btn btn-primary" id="modal-add-list">＋ 加入我的清單</button>`
+             <button type="button" class="btn btn-primary" id="modal-add-list">＋ 加入我的清單</button>
+             <button type="button" class="btn btn-secondary btn-sm" id="modal-flash-target">亮出目標價給老闆</button>`
           : ''
       }
-      <button type="button" class="btn btn-ghost" id="modal-show-arabic">放大阿語品名給老闆看</button>
+      <button type="button" class="btn btn-ghost btn-sm" id="modal-show-arabic">放大阿語品名</button>
     </div>
   `;
 
@@ -441,31 +657,39 @@ function openItemModal(itemId) {
     });
   });
 
-  const sendHaggle = document.getElementById('modal-send-haggle');
-  if (sendHaggle) {
-    sendHaggle.addEventListener('click', () => {
-      state.haggle.itemId = item.id;
-      state.haggle.askingPriceEgp = item.touristAskEgp;
-      state.haggle.quantity = 1;
-      state.haggle.zoneType = item.zoneId === 'gold' ? 'gold' : item.zoneId === 'alazhar' ? 'deep' : 'middle';
-      syncHaggleInputsFromState();
-      closeItemModal();
-      switchTab('haggle', { scrollToMain: true });
-      showToast(`已載入「${item.name}」行情至殺價計算機`);
-    });
-  }
+  document.getElementById('modal-send-haggle')?.addEventListener('click', () => {
+    state.haggle.itemId = item.id;
+    state.haggle.askingPriceEgp = item.touristAskEgp;
+    state.haggle.quantity = 1;
+    state.haggle.zoneType = item.zoneId === 'gold' ? 'gold' : item.zoneId === 'alazhar' ? 'deep' : 'middle';
+    syncHaggleInputsFromState();
+    closeItemModal();
+    switchTab('haggle', { scrollToMain: true });
+    showToast(`已載入「${item.name}」行情至殺價計算機`);
+  });
 
-  const addBtn = document.getElementById('modal-add-list');
-  if (addBtn) {
-    addBtn.addEventListener('click', () => {
-      addCatalogItemToChecklist(item.id, 1);
-      showToast(`已加入「${item.name}」`);
+  document.getElementById('modal-add-list')?.addEventListener('click', () => {
+    addCatalogItemToChecklist(item.id, 1);
+    showToast(`已加入「${item.name}」`);
+  });
+
+  document.getElementById('modal-flash-target')?.addEventListener('click', () => {
+    const card = buildCounterOfferCard(item.fairMinEgp, state.rates);
+    closeItemModal();
+    openVendorCard({
+      badge: `TARGET OFFER · ${item.name}`,
+      arabic: card.arabic,
+      bigEgp: `${card.amountEgp.toLocaleString('en-US')} EGP`,
+      chinese: card.chinese,
+      phonetic: `${card.phonetic}（${card.fxSummary}）`,
+      roman: card.roman,
     });
-  }
+  });
 
   document.getElementById('modal-show-arabic').addEventListener('click', () => {
     closeItemModal();
     openVendorCard({
+      badge: 'ITEM NAME · 詢問此品項',
       arabic: item.arabic,
       chinese: item.name,
       phonetic: item.enName,
@@ -592,7 +816,7 @@ function renderHaggleOutput() {
       <div class="metric-tile highlight">
         <span class="metric-tile-label">② 理想成交區間</span>
         <span class="metric-tile-main">${result.targetMin.toLocaleString()}–${result.targetMax.toLocaleString()}</span>
-        <span class="metric-tile-sub">${formatPrice(result.targetMin, 'TWD', state.rates)}–${formatPrice(result.targetMax, 'TWD', state.rates)}</span>
+        <span class="metric-tile-sub">${formatPriceRange(result.targetMin, result.targetMax, 'TWD', state.rates)}</span>
       </div>
       <div class="metric-tile">
         <span class="metric-tile-label">③ 轉身止損紅線</span>
@@ -615,7 +839,7 @@ function renderHaggleOutput() {
               <p>${escapeHtml(s.action)}</p>
               <div class="step-arabic-bar">
                 <span class="arabic-text">${escapeHtml(s.arabic)}</span>
-                <button type="button" class="btn btn-ghost btn-sm js-show-step-ar" data-ar="${escapeHtml(s.arabic)}" data-zh="${escapeHtml(s.cue)}">大字給老闆看</button>
+                <button type="button" class="btn btn-secondary btn-sm js-show-step-ar" data-ar="${escapeHtml(s.arabic)}" data-zh="${escapeHtml(s.cue)}" data-egp="${s.priceEgp}">大字亮給老闆</button>
               </div>
             </div>
           </div>`
@@ -623,7 +847,7 @@ function renderHaggleOutput() {
         .join('')}
     </div>
 
-    <div style="margin-top: 16px; display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end;">
+    <div style="margin-top: 15px; display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end;">
       <button type="button" class="btn btn-olive btn-sm" id="record-deal-btn">
         成交了！以目標價 (${result.targetMax} EGP) 記帳至清單
       </button>
@@ -632,36 +856,36 @@ function renderHaggleOutput() {
 
   container.querySelectorAll('.js-show-step-ar').forEach((btn) => {
     btn.addEventListener('click', () => {
+      const egp = Number(btn.dataset.egp) || 0;
       openVendorCard({
+        badge: 'SHOW TO VENDOR · EGP ONLY',
         arabic: btn.dataset.ar,
+        bigEgp: egp > 0 ? `${egp.toLocaleString('en-US')} EGP` : '',
         chinese: btn.dataset.zh,
-        phonetic: '確認幣別為埃鎊 (Gineih Masri)',
+        phonetic: '確認幣別為埃鎊 (Gineih Masri · NOT USD)',
       });
     });
   });
 
-  const recordBtn = document.getElementById('record-deal-btn');
-  if (recordBtn) {
-    recordBtn.addEventListener('click', () => {
-      if (refItem) {
-        addCatalogItemToChecklist(refItem.id, state.haggle.quantity, result.targetMax);
-        showToast(`已記帳「${refItem.name} × ${state.haggle.quantity}」實付 ${result.targetMax} EGP`);
-      } else {
-        state.checklist.push({
-          uid: `custom_${Date.now()}`,
-          customName: `現場戰利品（原開價 ${result.totalAsk} EGP）`,
-          customTargetEgp: Math.round(result.targetMax / state.haggle.quantity),
-          qty: state.haggle.quantity,
-          purchased: true,
-          actualPaidEgp: result.targetMax,
-        });
-        saveState();
-        updateChecklistBadge();
-        renderChecklistPanel();
-        showToast(`已記錄成交價 ${result.targetMax} EGP 到我的清單！`);
-      }
-    });
-  }
+  document.getElementById('record-deal-btn')?.addEventListener('click', () => {
+    if (refItem) {
+      addCatalogItemToChecklist(refItem.id, state.haggle.quantity, result.targetMax);
+      showToast(`已記帳「${refItem.name} × ${state.haggle.quantity}」實付 ${result.targetMax} EGP`);
+    } else {
+      state.checklist.push({
+        uid: `custom_${Date.now()}`,
+        customName: `現場戰利品（原開價 ${result.totalAsk} EGP）`,
+        customTargetEgp: Math.round(result.targetMax / state.haggle.quantity),
+        qty: state.haggle.quantity,
+        purchased: true,
+        actualPaidEgp: result.targetMax,
+      });
+      saveState();
+      updateChecklistBadge();
+      renderChecklistPanel();
+      showToast(`已記錄成交價 ${result.targetMax} EGP 到我的清單！`);
+    }
+  });
 }
 
 // ==================== Panel 3: Map, Honest Shops & Scams ====================
@@ -669,23 +893,27 @@ function renderBazaarMap() {
   const layer = document.getElementById('map-nodes-layer');
   if (!layer) return;
 
+  const isNight = state.theme === 'night';
   const colorMap = {
-    danger: '#B84A32',
-    safe: '#2A6A47',
-    warn: '#B37B2B',
-    neutral: '#164E5B',
+    danger: isNight ? '#E06753' : '#B84A32',
+    safe: isNight ? '#4CAE73' : '#2A6A47',
+    warn: isNight ? '#DFA544' : '#B37B2B',
+    neutral: isNight ? '#44AAB7' : '#164E5B',
   };
+  const pillFill = isNight ? '#261D15' : '#FFFDF8';
+  const pillStroke = isNight ? '#5C4A38' : '#D8CDB9';
+  const pillText = isNight ? '#F2E7D3' : '#1F1A15';
 
   layer.innerHTML = ZONES.map((z) => {
     const isSelected = z.id === state.selectedZoneId;
-    const fill = colorMap[z.level] || '#164E5B';
+    const fill = colorMap[z.level] || colorMap.neutral;
     return `
       <g class="map-zone-node" data-zone-id="${z.id}" tabindex="0" role="button" aria-label="${escapeHtml(z.code)} ${escapeHtml(z.name)}">
-        ${isSelected ? `<circle cx="${z.x}" cy="${z.y}" r="26" fill="${fill}" opacity="0.18"></circle>` : ''}
-        <circle class="zone-core" cx="${z.x}" cy="${z.y}" r="${isSelected ? 18 : 15}" fill="${fill}" stroke="#FFFDF8" stroke-width="${isSelected ? 3.5 : 2.5}"></circle>
-        <text x="${z.x}" y="${z.y + 4}" text-anchor="middle" font-size="11" font-weight="700" fill="#FFFDF8" font-family="JetBrains Mono, monospace">${escapeHtml(z.code.replace('Zone ', ''))}</text>
-        <rect x="${z.x - 62}" y="${z.y + 22}" width="124" height="22" rx="4" fill="#FFFDF8" stroke="${isSelected ? fill : '#D8CDB9'}" stroke-width="${isSelected ? 1.5 : 1}"></rect>
-        <text x="${z.x}" y="${z.y + 36}" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1F1A15">${escapeHtml(z.name.split(' (')[0].slice(0, 9))}</text>
+        ${isSelected ? `<circle cx="${z.x}" cy="${z.y}" r="26" fill="${fill}" opacity="0.22"></circle>` : ''}
+        <circle class="zone-core" cx="${z.x}" cy="${z.y}" r="${isSelected ? 18 : 15}" fill="${fill}" stroke="${pillFill}" stroke-width="${isSelected ? 3.5 : 2.5}"></circle>
+        <text x="${z.x}" y="${z.y + 4}" text-anchor="middle" font-size="11" font-weight="700" fill="${isNight ? '#15100C' : '#FFFDF8'}" font-family="JetBrains Mono, monospace">${escapeHtml(z.code.replace('Zone ', ''))}</text>
+        <rect x="${z.x - 62}" y="${z.y + 22}" width="124" height="22" rx="4" fill="${pillFill}" stroke="${isSelected ? fill : pillStroke}" stroke-width="${isSelected ? 1.6 : 1}"></rect>
+        <text x="${z.x}" y="${z.y + 36}" text-anchor="middle" font-size="10.5" font-weight="700" fill="${pillText}">${escapeHtml(z.name.split(' (')[0].slice(0, 9))}</text>
       </g>`;
   }).join('');
 
@@ -717,11 +945,11 @@ function renderZoneDetail() {
   card.innerHTML = `
     <span class="zone-inflation-pill zone-${z.level}">${escapeHtml(z.code)} · ${escapeHtml(z.inflation)}</span>
     <div>
-      <h3 style="margin: 0 0 3px; font-family: var(--font-display); font-size: 20px;">${escapeHtml(z.name)}</h3>
-      <p style="margin: 0; font-size: 12.5px; color: var(--ink-muted);">${escapeHtml(z.enName)}</p>
+      <h3 style="margin: 0 0 3px; font-family: var(--font-display); font-size: 19px;">${escapeHtml(z.name)}</h3>
+      <p style="margin: 0; font-size: 12px; color: var(--ink-muted);">${escapeHtml(z.enName)}</p>
     </div>
-    <p style="margin: 0; font-size: 14px; color: var(--ink-secondary);">${escapeHtml(z.summary)}</p>
-    <div style="padding: 12px 14px; border-radius: var(--radius-sm); background: var(--bg-canvas); border-left: 3px solid var(--accent-nile); font-size: 13.5px;">
+    <p style="margin: 0; font-size: 13.5px; color: var(--ink-secondary);">${escapeHtml(z.summary)}</p>
+    <div style="padding: 11px 13px; border-radius: var(--radius-sm); background: var(--bg-input); border-left: 3px solid var(--accent-brass); font-size: 13px;">
       <strong>實戰策略：</strong>${escapeHtml(z.strategy)}
     </div>
     <div>
@@ -741,18 +969,16 @@ function renderZoneDetail() {
     }
   `;
 
-  const filterBtn = document.getElementById('zone-filter-catalog');
-  if (filterBtn) {
-    filterBtn.addEventListener('click', () => {
-      state.catalog.category = 'all';
-      state.catalog.tierOnly = 'all';
-      state.catalog.search = z.id === 'fixed' ? 'Jordi' : z.id === 'gold' ? '925' : z.id === 'copper' ? '銅' : z.id === 'spice' ? '香料' : '棉';
-      document.getElementById('catalog-search').value = state.catalog.search;
-      renderCategoryStrip();
-      renderCatalogGrid();
-      switchTab('catalog', { scrollToMain: true });
-    });
-  }
+  document.getElementById('zone-filter-catalog')?.addEventListener('click', () => {
+    state.catalog.category = 'all';
+    state.catalog.tierOnly = 'all';
+    state.catalog.search =
+      z.id === 'fixed' ? 'Jordi' : z.id === 'gold' ? '925' : z.id === 'copper' ? '銅' : z.id === 'spice' ? '香料' : '棉';
+    document.getElementById('catalog-search').value = state.catalog.search;
+    renderCategoryStrip();
+    renderCatalogGrid();
+    switchTab('catalog', { scrollToMain: true });
+  });
 }
 
 function renderHonestShopsAndScams() {
@@ -764,8 +990,8 @@ function renderHonestShopsAndScams() {
         <span class="shop-badge">${escapeHtml(s.badge)}</span>
         <h4>${escapeHtml(s.name)}</h4>
         <p class="shop-loc">📍 ${escapeHtml(s.location)} ｜ 🕒 ${escapeHtml(s.hours)}</p>
-        <p style="margin: 0; font-size: 13.5px; color: var(--ink-secondary);">${escapeHtml(s.highlights)}</p>
-        <p style="margin: 0; font-size: 13px;"><strong>推薦買：</strong>${escapeHtml(s.recommendedItems)}</p>
+        <p style="margin: 0; font-size: 13px; color: var(--ink-secondary);">${escapeHtml(s.highlights)}</p>
+        <p style="margin: 0; font-size: 12.5px;"><strong>推薦買：</strong>${escapeHtml(s.recommendedItems)}</p>
         <div class="shop-tip-box"><strong>內行用法：</strong>${escapeHtml(s.proTip)}</div>
       </article>`
     ).join('');
@@ -778,7 +1004,7 @@ function renderHonestShopsAndScams() {
       <article class="scam-card">
         <span class="scam-severity ${sc.severity === '中危' ? 'sev-mid' : ''}">⚠ ${escapeHtml(sc.severity)}陷阱</span>
         <h4>${escapeHtml(sc.title)}</h4>
-        <p style="margin: 0; font-size: 13.5px; color: var(--ink-secondary);"><strong>套路拆解：</strong>${escapeHtml(sc.trick)}</p>
+        <p style="margin: 0; font-size: 13px; color: var(--ink-secondary);"><strong>套路拆解：</strong>${escapeHtml(sc.trick)}</p>
         <div class="scam-defense"><strong>✓ 反制對策：</strong>${escapeHtml(sc.defense)}</div>
       </article>`
     ).join('');
@@ -820,7 +1046,8 @@ function initArabicPanel() {
           state.decoderDigits = btn.dataset.ar;
           state.decoderIsSample = false;
         } else if (state.decoderDigits.length < 8) {
-          state.decoderDigits = state.decoderDigits === '٠' ? btn.dataset.ar : state.decoderDigits + btn.dataset.ar;
+          state.decoderDigits =
+            state.decoderDigits === '٠' ? btn.dataset.ar : state.decoderDigits + btn.dataset.ar;
         }
         renderDecoderOutput();
       });
@@ -901,7 +1128,7 @@ function renderDecoderOutput() {
 
 function speakArabic(text) {
   if (!('speechSynthesis' in window)) {
-    showToast('此瀏覽器不支援語音朗讀，可直接點「大字亮給老闆看」');
+    showToast('此瀏覽器不支援語音朗讀，可直接用大字卡給老闆看');
     return;
   }
   window.speechSynthesis.cancel();
@@ -912,15 +1139,16 @@ function speakArabic(text) {
   showToast('正在朗讀開羅阿語發音...');
 }
 
-function openVendorCard({ arabic, chinese, phonetic, roman = '' }) {
+function openVendorCard({ badge = 'SHOW TO VENDOR · 亮給老闆看', arabic, bigEgp = '', chinese, phonetic, roman = '' }) {
   const modal = document.getElementById('vendor-modal');
   const content = document.getElementById('vendor-modal-content');
   content.innerHTML = `
-    <p style="margin: 0; font-size: 12px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink-on-dark-muted);">SHOW TO VENDOR · 亮給老闆看</p>
+    <span class="vendor-card-badge">${escapeHtml(badge)}</span>
     <div class="vendor-card-ar">${escapeHtml(arabic)}</div>
+    ${bigEgp ? `<div class="vendor-card-big-egp">${escapeHtml(bigEgp)}</div>` : ''}
     <p class="vendor-card-zh">${escapeHtml(chinese)}</p>
-    <p class="vendor-card-phonetic">${escapeHtml(phonetic)}${roman ? ` · ${escapeHtml(roman)}` : ''}</p>
-    <div style="display: flex; gap: 10px; justify-content: center;">
+    <p class="vendor-card-phonetic">${escapeHtml(phonetic)}${roman ? `<br/>${escapeHtml(roman)}` : ''}</p>
+    <div style="display: flex; gap: 10px; justify-content: center; flex-wrap: wrap;">
       <button type="button" class="btn btn-brass" id="vendor-speak-btn">🔊 朗讀給老闆聽</button>
       <button type="button" class="btn" style="background: rgba(255,255,255,0.14); color: #fff;" id="vendor-close-btn">關閉</button>
     </div>
@@ -960,33 +1188,30 @@ function initChecklistControls() {
     });
   }
 
-  const customForm = document.getElementById('custom-item-form');
-  if (customForm) {
-    customForm.addEventListener('submit', (e) => {
-      e.preventDefault();
-      const nameInput = document.getElementById('custom-item-name');
-      const targetInput = document.getElementById('custom-item-target');
-      const qtyInput = document.getElementById('custom-item-qty');
-      const name = nameInput.value.trim();
-      if (!name) return;
+  document.getElementById('custom-item-form')?.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const nameInput = document.getElementById('custom-item-name');
+    const targetInput = document.getElementById('custom-item-target');
+    const qtyInput = document.getElementById('custom-item-qty');
+    const name = nameInput.value.trim();
+    if (!name) return;
 
-      state.checklist.push({
-        uid: `custom_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-        customName: name,
-        customTargetEgp: Math.max(0, Number(targetInput.value) || 0),
-        qty: Math.max(1, Number(qtyInput.value) || 1),
-        purchased: false,
-        actualPaidEgp: '',
-      });
-      nameInput.value = '';
-      targetInput.value = '';
-      qtyInput.value = '1';
-      saveState();
-      updateChecklistBadge();
-      renderChecklistPanel();
-      showToast(`已新增自訂品項「${name}」`);
+    state.checklist.push({
+      uid: `custom_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      customName: name,
+      customTargetEgp: Math.max(0, Number(targetInput.value) || 0),
+      qty: Math.max(1, Number(qtyInput.value) || 1),
+      purchased: false,
+      actualPaidEgp: '',
     });
-  }
+    nameInput.value = '';
+    targetInput.value = '';
+    qtyInput.value = '1';
+    saveState();
+    updateChecklistBadge();
+    renderChecklistPanel();
+    showToast(`已新增自訂品項「${name}」`);
+  });
 
   document.getElementById('export-md-btn')?.addEventListener('click', async () => {
     const md = exportChecklistMarkdown(state.checklist, ITEMS, state.currency, state.rates);
@@ -994,7 +1219,6 @@ function initChecklistControls() {
       await navigator.clipboard.writeText(md);
       showToast('已複製 Markdown 採購清單到剪貼簿！');
     } catch {
-      // Fallback textarea copy
       const ta = document.createElement('textarea');
       ta.value = md;
       document.body.appendChild(ta);
@@ -1005,9 +1229,7 @@ function initChecklistControls() {
     }
   });
 
-  document.getElementById('print-guide-btn')?.addEventListener('click', () => {
-    window.print();
-  });
+  document.getElementById('print-guide-btn')?.addEventListener('click', () => window.print());
 
   document.getElementById('clear-checklist-btn')?.addEventListener('click', () => {
     if (!state.checklist.length) return;
@@ -1076,7 +1298,7 @@ function renderChecklistPanel() {
       </div>
       <div class="budget-stat">
         <span class="budget-stat-label">預估合理總花費</span>
-        <span class="budget-stat-val" style="color: var(--accent-nile);">${fmtRange(summary.estimatedMinEgp, summary.estimatedMaxEgp)}</span>
+        <span class="budget-stat-val" style="color: var(--accent-brass);">${fmtRange(summary.estimatedMinEgp, summary.estimatedMaxEgp)}</span>
       </div>
       <div class="budget-stat">
         <span class="budget-stat-label">實際已花費</span>
@@ -1094,8 +1316,8 @@ function renderChecklistPanel() {
   if (!state.checklist.length) {
     container.innerHTML = `
       <div class="empty-state">
-        <p style="margin: 0 0 12px; font-size: 15px; font-weight: 600;">你的哈利利採購清單還是空的</p>
-        <p style="margin: 0 0 16px; font-size: 13.5px;">你可以點上方任一「一鍵載入套餐」，或回到「採購大全」挑選想買的工藝品！</p>
+        <p style="margin: 0 0 10px; font-size: 15px; font-weight: 600;">你的哈利利採購清單還是空的</p>
+        <p style="margin: 0 0 15px; font-size: 13px;">點上方任一「一鍵載入套餐」，或回到「採購大全」挑貨！</p>
         <button type="button" class="btn btn-primary btn-sm" id="empty-go-catalog">前往採購大全挑貨 →</button>
       </div>`;
     document.getElementById('empty-go-catalog')?.addEventListener('click', () => switchTab('catalog', { scrollToMain: true }));
@@ -1119,7 +1341,7 @@ function renderChecklistPanel() {
           <div>
             <p class="check-title">${escapeHtml(title)}</p>
             <div class="check-meta">
-              <span>目標總價：<strong class="mono" style="color: var(--accent-nile);">${targetRangeText}</strong></span>
+              <span>目標總價：<strong class="mono" style="color: var(--accent-brass);">${targetRangeText}</strong></span>
               ${item ? `<span>區域：${escapeHtml(item.bestSpot.slice(0, 26))}${item.bestSpot.length > 26 ? '…' : ''}</span>` : ''}
             </div>
           </div>
@@ -1215,9 +1437,7 @@ function initRateModal() {
     modal.classList.add('open');
   });
 
-  document.getElementById('close-rate-modal')?.addEventListener('click', () => {
-    modal.classList.remove('open');
-  });
+  document.getElementById('close-rate-modal')?.addEventListener('click', () => modal.classList.remove('open'));
 
   document.getElementById('reset-rates-btn')?.addEventListener('click', () => {
     state.rates = { ...DEFAULT_RATES };
@@ -1244,10 +1464,28 @@ function initRateModal() {
 // ==================== Bootstrap ====================
 function init() {
   loadState();
+  applyTheme(state.theme);
+  applyHeroCollapsed(state.heroCollapsed);
 
-  // Bind navigation tabs
-  document.querySelectorAll('.nav-tab').forEach((btn) => {
-    btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+  // Dual Theme Toggle
+  document.getElementById('theme-toggle-btn')?.addEventListener('click', () => {
+    const next = state.theme === 'night' ? 'day' : 'night';
+    applyTheme(next);
+    saveState();
+    showToast(next === 'night' ? '已切換：🌙 哈利利燈籠夜景主題' : '已切換：☀️ 開羅白晝砂岩（戶外高對比）');
+  });
+
+  // Hero Collapse Toggle
+  document.getElementById('hero-collapse-toggle')?.addEventListener('click', () => {
+    applyHeroCollapsed(!state.heroCollapsed);
+    saveState();
+  });
+
+  // Bind desktop tabs + mobile thumb dock buttons
+  document.querySelectorAll('.nav-tab, .dock-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      switchTab(btn.dataset.tab, { scrollToMain: btn.classList.contains('dock-btn') });
+    });
   });
 
   document.getElementById('brand-home-btn')?.addEventListener('click', () => {
@@ -1271,22 +1509,31 @@ function init() {
     }, 100);
   });
 
-  // Bind currency buttons
+  // Currency switcher
   document.querySelectorAll('.currency-btn').forEach((btn) => {
     btn.classList.toggle('active', btn.dataset.currency === state.currency);
     btn.addEventListener('click', () => setCurrency(btn.dataset.currency));
   });
 
-  // Bind Catalog search, sort, quick filters
-  const searchInput = document.getElementById('catalog-search');
-  searchInput?.addEventListener('input', () => {
-    state.catalog.search = searchInput.value;
+  // Catalog view mode switcher (Cards vs Ultra-Fast Price Table)
+  document.querySelectorAll('.view-btn').forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.view === state.catalog.viewMode);
+    btn.addEventListener('click', () => {
+      state.catalog.viewMode = btn.dataset.view;
+      document.querySelectorAll('.view-btn').forEach((b) => b.classList.toggle('active', b === btn));
+      saveState();
+      renderCatalogGrid();
+    });
+  });
+
+  // Catalog search, sort, quick filters
+  document.getElementById('catalog-search')?.addEventListener('input', (e) => {
+    state.catalog.search = e.target.value;
     renderCatalogGrid();
   });
 
-  const sortSelect = document.getElementById('catalog-sort');
-  sortSelect?.addEventListener('change', () => {
-    state.catalog.sortBy = sortSelect.value;
+  document.getElementById('catalog-sort')?.addEventListener('change', (e) => {
+    state.catalog.sortBy = e.target.value;
     renderCatalogGrid();
   });
 
@@ -1313,6 +1560,7 @@ function init() {
   });
 
   // Initialize all sections
+  initStreetCommandBar();
   renderCategoryStrip();
   initHagglePanel();
   initArabicPanel();
@@ -1323,13 +1571,11 @@ function init() {
   updateChecklistBadge();
   renderAllDynamicViews();
 
-  // Restore hash tab if present
   const hashTab = window.location.hash.replace('#', '');
   if (['catalog', 'haggle', 'map', 'arabic', 'checklist'].includes(hashTab)) {
     switchTab(hashTab);
   }
 
-  // Register lightweight offline service worker when served over http(s)
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
     navigator.serviceWorker.register('./sw.js').catch(() => {});
   }

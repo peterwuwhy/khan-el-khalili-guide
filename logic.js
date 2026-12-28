@@ -319,6 +319,7 @@ export function filterAndSortItems(items, { category = 'all', search = '', tierO
     if (category !== 'all' && item.category !== category) return false;
     if (tierOnly === 'S' && item.tier !== 'S') return false;
     if (tierOnly === 'fixed' && item.zoneId !== 'fixed' && !item.tags.some((t) => t.includes('明碼'))) return false;
+    if (tierOnly === 'under200' && (item.tier === 'AVOID' || item.fairMaxEgp > 260)) return false;
     if (tierOnly === 'avoid' && item.tier !== 'AVOID') return false;
     if (q) {
       const haystack = [
@@ -455,3 +456,21 @@ export function exportChecklistMarkdown(checklistEntries, catalogItems, currency
 
   return lines.join('\n');
 }
+
+/**
+ * 產生「亮給老闆看」的反擊出價全螢幕大字卡資料（同時顯示東阿拉伯數字與西式 EGP 明確幣別）
+ */
+export function buildCounterOfferCard(amountEgp, rates = DEFAULT_RATES) {
+  const safe = Math.max(5, Math.round(Number(amountEgp) || 0));
+  const eastern = encodeEasternArabic(safe);
+  return {
+    amountEgp: safe,
+    easternDigits: eastern,
+    arabic: `أنا هدفع ${eastern} جنيه مصري`,
+    chinese: `我願意付 ${safe.toLocaleString('en-US')} 埃及鎊（非美金）`,
+    phonetic: `阿納・哈德法 ${safe.toLocaleString('en-US')} 吉內・馬斯里`,
+    roman: `Ana hadfa' ${safe} Gineih Masri (EGP ONLY — NOT USD)`,
+    fxSummary: `${formatPrice(safe, 'TWD', rates)} · ${formatPrice(safe, 'USD', rates)}`,
+  };
+}
+

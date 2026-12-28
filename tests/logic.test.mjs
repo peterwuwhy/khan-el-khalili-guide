@@ -22,6 +22,7 @@ import {
   filterAndSortItems,
   computeChecklistSummary,
   exportChecklistMarkdown,
+  buildCounterOfferCard,
 } from '../logic.js';
 
 test('Dataset integrity: 30 unique items with valid categories, zones, and price hierarchy', () => {
@@ -170,3 +171,17 @@ test('Checklist budget, savings calculation, and Markdown export', () => {
   assert.ok(md.includes('- [x]'));
   assert.ok(md.includes('- [ ]'));
 });
+
+test('Street quick-filter (under200) and bilingual counter-offer flashcard builder', () => {
+  const gifts = filterAndSortItems(ITEMS, { tierOnly: 'under200' });
+  assert.ok(gifts.length >= 6);
+  assert.ok(gifts.every((i) => i.tier !== 'AVOID' && i.fairMaxEgp <= 260));
+
+  const card = buildCounterOfferCard(320, DEFAULT_RATES);
+  assert.equal(card.amountEgp, 320);
+  assert.equal(card.easternDigits, '٣٢٠');
+  assert.ok(card.arabic.includes('٣٢٠'));
+  assert.ok(card.roman.includes('NOT USD'));
+  assert.ok(card.fxSummary.includes('NT$ 200'));
+});
+
