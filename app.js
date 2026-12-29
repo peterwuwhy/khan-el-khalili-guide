@@ -40,7 +40,7 @@ const STORAGE_KEY = 'khan_el_khalili_guide_v3';
 
 // ==================== Application State ====================
 const state = {
-  theme: 'night', // 'night' (哈利利燈籠夜景) | 'day' (開羅白晝砂岩)
+  theme: 'day', // 'day' (紙本晝) | 'night' (墨夜)
   heroCollapsed: false,
   activeTab: 'catalog',
   currency: 'DUAL', // 'DUAL' (EGP+USD 預設) | 'EGP' | 'USD' | 'TWD'
@@ -214,9 +214,9 @@ function updateChecklistBadge() {
   }
 }
 
-// ==================== Dual Khan el-Khalili Theme ====================
+// ==================== Dual Editorial Theme (紙本晝 / 墨夜) ====================
 function applyTheme(theme) {
-  state.theme = theme === 'day' ? 'day' : 'night';
+  state.theme = theme === 'night' ? 'night' : 'day';
   document.documentElement.setAttribute('data-theme', state.theme);
 
   const icon = document.getElementById('theme-toggle-icon');
@@ -224,13 +224,17 @@ function applyTheme(theme) {
   const metaTheme = document.getElementById('meta-theme-color');
 
   if (state.theme === 'night') {
-    if (icon) icon.textContent = '🌙';
-    if (label) label.textContent = '燈籠夜';
-    if (metaTheme) metaTheme.setAttribute('content', '#1B140E');
+    if (icon) {
+      icon.innerHTML = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>`;
+    }
+    if (label) label.textContent = '墨夜';
+    if (metaTheme) metaTheme.setAttribute('content', '#161412');
   } else {
-    if (icon) icon.textContent = '☀️';
-    if (label) label.textContent = '砂岩晝';
-    if (metaTheme) metaTheme.setAttribute('content', '#F5EFE3');
+    if (icon) {
+      icon.innerHTML = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="4"/><line x1="12" y1="2" x2="12" y2="5"/><line x1="12" y1="19" x2="12" y2="22"/><line x1="4.22" y1="4.22" x2="6.34" y2="6.34"/><line x1="17.66" y1="17.66" x2="19.78" y2="19.78"/><line x1="2" y1="12" x2="5" y2="12"/><line x1="19" y1="12" x2="22" y2="12"/><line x1="4.22" y1="19.78" x2="6.34" y2="17.66"/><line x1="17.66" y1="6.34" x2="19.78" y2="4.22"/></svg>`;
+    }
+    if (label) label.textContent = '紙本';
+    if (metaTheme) metaTheme.setAttribute('content', '#F6F2EA');
   }
   renderBazaarMap();
 }
@@ -243,9 +247,7 @@ function applyHeroCollapsed(collapsed) {
   if (hero) hero.classList.toggle('is-collapsed', state.heroCollapsed);
   if (btn) btn.setAttribute('aria-expanded', String(!state.heroCollapsed));
   if (text) {
-    text.textContent = state.heroCollapsed
-      ? '展開市集導覽橫幅 ▼'
-      : '收合橫幅（純實戰模式）▲';
+    text.textContent = state.heroCollapsed ? '展開摘要' : '收合摘要';
   }
 }
 
@@ -388,10 +390,10 @@ function renderStreetCommandBar() {
   if (fxHintEl) {
     if (state.quickInputCurrency === 'USD') {
       fxHintEl.classList.add('is-usd-warn');
-      fxHintEl.innerHTML = `💱 <strong>$${escapeHtml(state.quickAskRaw)} USD ≈ ${res.convertedAskEgp.toLocaleString('en-US')} EGP</strong>（${escapeHtml(formatPrice(res.convertedAskEgp, 'TWD', state.rates))}）· 改付埃鎊通常省 5–15%，反擊先喊 <strong>${res.openingCounter.toLocaleString('en-US')} EGP (${escapeHtml(res.openingCounterUsd)})</strong>`;
+      fxHintEl.innerHTML = `≈ ${res.convertedAskEgp.toLocaleString('en-US')} EGP`;
     } else {
       fxHintEl.classList.remove('is-usd-warn');
-      fxHintEl.innerHTML = `換算：<strong>${res.convertedAskEgp.toLocaleString('en-US')} EGP</strong> ≈ <strong>${escapeHtml(formatPrice(res.convertedAskEgp, 'USD', state.rates))} USD</strong> · ${escapeHtml(formatPrice(res.convertedAskEgp, 'TWD', state.rates))}（預設中段區間）`;
+      fxHintEl.innerHTML = `≈ ${escapeHtml(formatPrice(res.convertedAskEgp, 'USD', state.rates))}`;
     }
   }
 }
@@ -585,7 +587,7 @@ function renderCatalogGrid() {
             ? Math.round(((item.touristAskEgp - item.fairMaxEgp) / item.touristAskEgp) * 100)
             : 0;
         const easternHint = !isAvoid
-          ? `${encodeEasternArabic(item.fairMinEgp)}–${encodeEasternArabic(item.fairMaxEgp)}`
+          ? `${encodeEasternArabic(item.fairMinEgp)}\u200E–\u200E${encodeEasternArabic(item.fairMaxEgp)}`
           : '';
 
         return `
@@ -595,8 +597,8 @@ function renderCatalogGrid() {
               <span class="tier-badge tier-${item.tier} item-media-tier">${escapeHtml(item.tierLabel)}</span>
               ${
                 isAvoid
-                  ? `<span class="pay-badge pay-avoid">⛔ 勿購避雷</span>`
-                  : `<span class="pay-badge ${payMeta.badgeClass}">${payMeta.icon} ${escapeHtml(payMeta.shortLabel)}</span>`
+                  ? `<span class="pay-badge pay-avoid">勿購避雷</span>`
+                  : `<span class="pay-badge ${payMeta.badgeClass}">${escapeHtml(payMeta.shortLabel)}</span>`
               }
             </div>
 
@@ -606,7 +608,7 @@ function renderCatalogGrid() {
                   <h3 class="item-title">${escapeHtml(item.name)}</h3>
                   <p class="item-subtitle">
                     <span>${escapeHtml(item.enName)}</span>
-                    <span class="arabic-text" style="color: var(--accent-nile); font-size: 14px;">${escapeHtml(item.arabic)}</span>
+                    <span class="arabic-text">${escapeHtml(item.arabic)}</span>
                   </p>
                 </div>
               </div>
@@ -618,11 +620,11 @@ function renderCatalogGrid() {
                     <span class="price-col-val price-floor">${isAvoid ? '0' : fmtStack(item.floorEgp)}</span>
                   </div>
                   <div class="price-col">
-                    <span class="price-col-label">${isAvoid ? '僅當擺飾上限' : '理想成交價'}</span>
+                    <span class="price-col-label">${isAvoid ? '擺飾上限' : '理想成交'}</span>
                     <span class="price-col-val price-fair">${fmtRangeStack(item.fairMinEgp, item.fairMaxEgp)}</span>
                   </div>
                   <div class="price-col">
-                    <span class="price-col-label">常見觀光開價</span>
+                    <span class="price-col-label">常見開價</span>
                     <span class="price-col-val price-ask">${fmtStack(item.touristAskEgp)}</span>
                   </div>
                 </div>
@@ -634,19 +636,19 @@ function renderCatalogGrid() {
                     : ''
                 }
                 <p class="price-unit-note">
-                  <span>計價：${escapeHtml(item.unit)}</span>
+                  <span>${escapeHtml(item.unit)}</span>
                   ${
                     !isAvoid
                       ? `<span class="mono" style="color: var(--accent-olive); font-weight: 700;">
-                           <span class="arabic-text" style="color: var(--ink-muted); font-weight: 400; margin-right: 4px;">${easternHint}</span>
-                           ${savePct > 15 ? `省~${savePct}%` : ''}
+                           <span dir="ltr" style="font-family: var(--font-arabic); unicode-bidi: isolate; color: var(--ink-muted); font-weight: 400; margin-right: 6px; font-size: 13px;">${easternHint}</span>
+                           ${savePct > 15 ? `省 ~${savePct}%` : ''}
                          </span>`
                       : ''
                   }
                 </p>
               </div>
 
-              <p class="item-preview-check"><strong>鑑別重點：</strong>${escapeHtml(item.qualityChecks[0])}</p>
+              <p class="item-preview-check"><strong>驗真：</strong>${escapeHtml(item.qualityChecks[0])}</p>
 
               <div class="item-tags">
                 ${item.tags.map((t) => `<span class="tag">${escapeHtml(t)}</span>`).join('')}
@@ -654,13 +656,13 @@ function renderCatalogGrid() {
 
               <div class="item-card-actions">
                 <button type="button" class="btn btn-secondary btn-sm js-open-detail" data-id="${item.id}">
-                  真假檢驗 ＆ 付款建議
+                  真假檢驗與細節
                 </button>
                 ${
                   isAvoid
-                    ? `<button type="button" class="btn btn-danger-ghost btn-sm js-open-detail" data-id="${item.id}">查看避雷原因</button>`
+                    ? `<button type="button" class="btn btn-danger-ghost btn-sm js-open-detail" data-id="${item.id}">避雷</button>`
                     : `<button type="button" class="btn ${inList ? 'btn-olive' : 'btn-primary'} btn-sm js-toggle-list" data-id="${item.id}">
-                         ${inList ? '✓ 已在清單 (+1)' : '＋ 加入清單'}
+                         ${inList ? '已加入' : '＋清單'}
                        </button>`
                 }
               </div>
@@ -726,7 +728,7 @@ function renderBonusFinds() {
               ${payMeta ? `<span class="tbl-pay-tag ${payMeta.badgeClass}">${escapeHtml(payMeta.shortLabel)}</span>` : ''}
             </div>
             ${enName ? `<p style="font-size: 11px; color: var(--ink-muted); margin-top: -2px;">${escapeHtml(enName)}</p>` : ''}
-            ${priceEgp || priceUsd ? `<div class="bonus-card-price">${escapeHtml(priceEgp)}${priceUsd ? ` <span style="opacity: 0.8; font-weight: 500;">(≈ ${escapeHtml(priceUsd)})</span>` : ''}</div>` : ''}
+            ${priceEgp || priceUsd ? `<div class="bonus-card-price">${escapeHtml(priceEgp)}${priceUsd ? ` <span style="opacity: 0.8; font-weight: 500;">(${priceUsd.trim().startsWith('≈') ? '' : '≈ '}${escapeHtml(priceUsd)})</span>` : ''}</div>` : ''}
             ${spot ? `<p style="color: var(--ink-muted);">📍 ${escapeHtml(spot)}</p>` : ''}
             ${note ? `<p>${escapeHtml(note)}</p>` : ''}
           </article>`;
@@ -770,11 +772,7 @@ function openItemModal(itemId) {
 
     <div class="modal-photo-wrap">
       <img src="${escapeHtml(imgSrc)}" alt="${escapeHtml(item.name)}" class="modal-photo-img" />
-      ${
-        isAvoid
-          ? `<span class="pay-badge pay-avoid">⛔ 建議勿購</span>`
-          : `<span class="pay-badge ${payMeta.badgeClass}">${payMeta.icon} ${escapeHtml(payMeta.label)}</span>`
-      }
+      ${isAvoid ? `<span class="pay-badge pay-avoid">建議勿購</span>` : ''}
     </div>
 
     <div class="price-ledger" style="margin-bottom: 14px;">
@@ -784,7 +782,7 @@ function openItemModal(itemId) {
           <span class="price-col-val price-floor">${isAvoid ? '不建議買' : fmtStack(item.floorEgp)}</span>
         </div>
         <div class="price-col">
-          <span class="price-col-label">理想成交價</span>
+          <span class="price-col-label">理想成交</span>
           <span class="price-col-val price-fair">${fmtRangeStack(item.fairMinEgp, item.fairMaxEgp)}</span>
         </div>
         <div class="price-col">
@@ -802,8 +800,8 @@ function openItemModal(itemId) {
       !isAvoid
         ? `<div class="modal-pay-callout ${calloutClass}">
              <div class="modal-pay-callout-head">
-               <span>💵 美金 vs 埃鎊付款建議</span>
-               <span class="pay-badge ${payMeta.badgeClass}">${payMeta.icon} ${escapeHtml(payMeta.label)}</span>
+               <span>美金 vs 埃鎊付款建議</span>
+               <span class="pay-badge ${payMeta.badgeClass}">${escapeHtml(payMeta.label)}</span>
              </div>
              <p>${escapeHtml(payTipText)}</p>
            </div>`
@@ -1087,11 +1085,21 @@ function renderHaggleOutput() {
       ? 'alert-steal'
       : '';
 
+  const scaleMax = Math.max(result.totalAsk, result.walkAway * 1.25, 1);
+  const wOpen = Math.max(8, Math.min(60, Math.round((result.targetMin / scaleMax) * 100)));
+  const wDeal = Math.max(10, Math.min(65, Math.round(((result.targetMax - result.targetMin) / scaleMax) * 100)));
+  const wWarn = Math.max(6, Math.min(40, Math.round(((result.walkAway - result.targetMax) / scaleMax) * 100)));
+  const wOver = Math.max(0, 100 - wOpen - wDeal - wWarn);
+  const askPct = Math.max(4, Math.min(98, Math.round((result.totalAsk / scaleMax) * 100)));
+
+  const dealLabelPct = Math.max(10, Math.min(72, wOpen));
+  const stopLabelPct = Math.max(dealLabelPct + 18, Math.min(96, wOpen + wDeal + wWarn));
+
   container.innerHTML = `
     ${
       result.vendorFxWarning
         ? `<div class="haggle-alert alert-steal" style="margin-bottom: 10px;">
-             <strong>💱 美金開價提醒：</strong>${escapeHtml(result.vendorFxWarning)}
+             <strong>美金開價提醒：</strong>${escapeHtml(result.vendorFxWarning)}
            </div>`
         : ''
     }
@@ -1100,19 +1108,36 @@ function renderHaggleOutput() {
       ${result.bundleDiscountPct > 0 ? `<br/><strong>多件打包加成：</strong>一次買 ${state.haggle.quantity} 件，已自動額外壓低 ${result.bundleDiscountPct}% 目標價！` : ''}
     </div>
 
+    <div class="haggle-meter-wrap" aria-hidden="true">
+      <div class="haggle-meter-bar">
+        <div class="haggle-meter-seg seg-open" style="width: ${wOpen}%;"></div>
+        <div class="haggle-meter-seg seg-deal" style="width: ${wDeal}%;"></div>
+        <div class="haggle-meter-seg seg-warn" style="width: ${wWarn}%;"></div>
+        <div class="haggle-meter-seg seg-over" style="width: ${wOver}%;"></div>
+        <div class="haggle-meter-marker" style="left: ${askPct}%;">
+          <span>開價 ${result.totalAsk.toLocaleString('en-US')}</span>
+        </div>
+      </div>
+      <div class="haggle-meter-labels">
+        <span style="left: 0;">0</span>
+        <span style="left: ${dealLabelPct}%;">成交 ${result.targetMin.toLocaleString('en-US')}–${result.targetMax.toLocaleString('en-US')}</span>
+        <span class="lbl-stop" style="left: ${stopLabelPct}%; transform: translateX(-50%);">紅線 ${result.walkAway.toLocaleString('en-US')}</span>
+      </div>
+    </div>
+
     <div class="haggle-metrics">
       <div class="metric-tile">
-        <span class="metric-tile-label">① 首輪反擊喊價</span>
+        <span class="metric-tile-label">01 首輪反擊喊價</span>
         <span class="metric-tile-main">${result.openingCounter.toLocaleString('en-US')} EGP</span>
         <span class="metric-tile-sub">≈ ${escapeHtml(result.openingCounterUsd)} USD · ${escapeHtml(formatPrice(result.openingCounter, 'TWD', state.rates))}</span>
       </div>
       <div class="metric-tile highlight">
-        <span class="metric-tile-label">② 理想成交區間</span>
+        <span class="metric-tile-label">02 理想成交區間</span>
         <span class="metric-tile-main">${result.targetMin.toLocaleString('en-US')}–${result.targetMax.toLocaleString('en-US')} EGP</span>
         <span class="metric-tile-sub">≈ ${escapeHtml(formatPriceRange(result.targetMin, result.targetMax, 'USD', state.rates))} USD · ${escapeHtml(formatPriceRange(result.targetMin, result.targetMax, 'TWD', state.rates))}</span>
       </div>
       <div class="metric-tile">
-        <span class="metric-tile-label">③ 轉身止損紅線</span>
+        <span class="metric-tile-label">03 轉身止損紅線</span>
         <span class="metric-tile-main" style="color: var(--accent-terracotta);">${result.walkAway.toLocaleString('en-US')} EGP</span>
         <span class="metric-tile-sub">≈ ${escapeHtml(result.walkAwayUsd)} USD · 省 ${result.expectedSavePct}% (${escapeHtml(result.expectedSaveUsd)})</span>
       </div>
@@ -1462,17 +1487,17 @@ function renderZoneDetail() {
         uber: '推薦叫車上下點',
       };
       card.innerHTML = `
-        <span class="zone-inflation-pill zone-neutral">📍 地標 · ${escapeHtml(kindLabels[lm.kind] || '開羅地標')}</span>
+        <span class="zone-inflation-pill zone-neutral">地標 · ${escapeHtml(kindLabels[lm.kind] || '開羅地標')}</span>
         <div>
           <h3 style="margin: 0 0 3px; font-family: var(--font-display); font-size: 19px;">${escapeHtml(lm.name)}</h3>
           <p class="arabic-text" style="margin: 0; font-size: 16px; color: var(--accent-brass);">${escapeHtml(lm.sub)}</p>
         </div>
         <p style="margin: 0; font-size: 13.5px; color: var(--ink-secondary); line-height: 1.6;">${escapeHtml(lm.note)}</p>
-        <div style="display: flex; flex-wrap: wrap; gap: 8px; margin-top: auto; padding-top: 12px; border-top: 1px solid var(--border-hairline);">
+        <div style="display: flex; flex-wrap: wrap; gap: 8px; margin-top: auto; padding-top: 12px; border-top: 1px solid var(--border);">
           <a href="${escapeHtml(lm.mapsUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm" style="flex: 1; text-decoration: none;">
-            開啟 Google Maps 導航 ↗
+            Google Maps 導航 ↗
           </a>
-          <button type="button" class="btn btn-ghost btn-sm" id="lm-back-zone">回分區介紹</button>
+          <button type="button" class="btn btn-ghost btn-sm" id="lm-back-zone">回分區</button>
         </div>
       `;
       document.getElementById('lm-back-zone')?.addEventListener('click', () => {
@@ -1498,11 +1523,11 @@ function renderZoneDetail() {
       ${z.arabicName ? `<p class="arabic-text" style="margin: 4px 0 0; font-size: 16px; color: var(--accent-brass);">${escapeHtml(z.arabicName)}</p>` : ''}
     </div>
     <div class="zone-meta-strip">
-      ${z.walkMins ? `<span class="zone-meta-chip">🚶 ${escapeHtml(z.walkMins)}</span>` : ''}
-      ${z.bestHours ? `<span class="zone-meta-chip">🕒 ${escapeHtml(z.bestHours)}</span>` : ''}
+      ${z.walkMins ? `<span class="zone-meta-chip">${escapeHtml(z.walkMins)}</span>` : ''}
+      ${z.bestHours ? `<span class="zone-meta-chip">${escapeHtml(z.bestHours)}</span>` : ''}
     </div>
     <p style="margin: 0; font-size: 13.5px; color: var(--ink-secondary); line-height: 1.58;">${escapeHtml(z.summary)}</p>
-    <div style="padding: 10px 12px; border-radius: var(--radius-sm); background: var(--bg-input); border-left: 3px solid var(--accent-brass); font-size: 12.5px; line-height: 1.55;">
+    <div style="padding: 10px 12px; background: var(--bg-surface-alt); border-left: 3px solid var(--accent-brass); font-size: 12.5px; line-height: 1.55;">
       <strong>實戰策略：</strong>${escapeHtml(z.strategy)}
     </div>
     ${
@@ -1574,7 +1599,7 @@ function renderHonestShopsAndScams() {
       <article class="shop-card">
         <span class="shop-badge">${escapeHtml(s.badge)}</span>
         <h4>${escapeHtml(s.name)}</h4>
-        <p class="shop-loc">📍 ${escapeHtml(s.location)} ｜ 🕒 ${escapeHtml(s.hours)}</p>
+        <p class="shop-loc">${escapeHtml(s.location)} · ${escapeHtml(s.hours)}</p>
         <p style="margin: 0; font-size: 13px; color: var(--ink-secondary);">${escapeHtml(s.highlights)}</p>
         <p style="margin: 0; font-size: 12.5px;"><strong>推薦買：</strong>${escapeHtml(s.recommendedItems)}</p>
         <div class="shop-tip-box"><strong>內行用法：</strong>${escapeHtml(s.proTip)}</div>
@@ -1590,12 +1615,13 @@ function renderHonestShopsAndScams() {
     } else {
       if (fxTipsWrapper) fxTipsWrapper.hidden = false;
       fxTipsGrid.innerHTML = USD_EGP_TIPS.map((t, idx) => {
+        const num = String(idx + 1).padStart(2, '0');
         if (typeof t === 'string') {
           return `
             <article class="fx-tip-card">
               <div class="fx-tip-head">
-                <span class="fx-tip-num">${idx + 1}</span>
-                <h4>換匯與付款重點 #${idx + 1}</h4>
+                <span class="fx-tip-num">${num}</span>
+                <h4>換匯與付款重點</h4>
               </div>
               <p>${escapeHtml(t)}</p>
             </article>`;
@@ -1603,8 +1629,8 @@ function renderHonestShopsAndScams() {
         return `
           <article class="fx-tip-card">
             <div class="fx-tip-head">
-              <span class="fx-tip-num">${idx + 1}</span>
-              <h4>${escapeHtml(t.title || `重點 #${idx + 1}`)}</h4>
+              <span class="fx-tip-num">${num}</span>
+              <h4>${escapeHtml(t.title || `重點 ${num}`)}</h4>
             </div>
             <p>${escapeHtml(t.detail || t.tip || t.description || '')}</p>
             ${t.badge ? `<span class="fx-tip-badge">${escapeHtml(t.badge)}</span>` : ''}
@@ -1616,12 +1642,12 @@ function renderHonestShopsAndScams() {
   const scamsGrid = document.getElementById('scams-grid');
   if (scamsGrid) {
     scamsGrid.innerHTML = SCAMS.map(
-      (sc) => `
+      (sc, idx) => `
       <article class="scam-card">
-        <span class="scam-severity ${sc.severity === '中危' ? 'sev-mid' : ''}">⚠ ${escapeHtml(sc.severity)}陷阱</span>
+        <span class="scam-severity ${sc.severity === '中危' ? 'sev-mid' : ''}">${String(idx + 1).padStart(2, '0')} · ${escapeHtml(sc.severity)}陷阱</span>
         <h4>${escapeHtml(sc.title)}</h4>
-        <p style="margin: 0; font-size: 13px; color: var(--ink-secondary);"><strong>套路拆解：</strong>${escapeHtml(sc.trick)}</p>
-        <div class="scam-defense"><strong>✓ 反制對策：</strong>${escapeHtml(sc.defense)}</div>
+        <p style="margin: 0; font-size: 13px; color: var(--ink-secondary);"><strong>套路：</strong>${escapeHtml(sc.trick)}</p>
+        <div class="scam-defense"><strong>反制：</strong>${escapeHtml(sc.defense)}</div>
       </article>`
     ).join('');
   }
@@ -2107,7 +2133,7 @@ function init() {
     const next = state.theme === 'night' ? 'day' : 'night';
     applyTheme(next);
     saveState();
-    showToast(next === 'night' ? '已切換：🌙 哈利利燈籠夜景主題' : '已切換：☀️ 開羅白晝砂岩（戶外高對比）');
+    showToast(next === 'night' ? '已切換至墨夜閱讀模式' : '已切換至紙本高對比模式');
   });
 
   // Hero Collapse Toggle
