@@ -1619,9 +1619,9 @@ function renderHonestShopsAndScams() {
         ${
           s.storefrontImage
             ? `<figure class="shop-photo-wrap">
-                 <img src="${escapeHtml(s.storefrontImage)}" alt="${escapeHtml(s.name)} 店門口外觀參考" loading="lazy" width="720" height="540" />
+                 <img src="${escapeHtml(s.storefrontImage)}" alt="${escapeHtml(s.name)} 門市實景外觀" width="720" height="540" decoding="async" />
                  <figcaption class="shop-photo-cue">
-                   <span class="shop-photo-tag">門面示意</span>
+                   <span class="shop-photo-tag">門市實景</span>
                    <span>${escapeHtml(s.entranceCue || s.location)}</span>
                  </figcaption>
                </figure>`
@@ -1637,12 +1637,13 @@ function renderHonestShopsAndScams() {
           <p class="shop-desc">${escapeHtml(s.highlights)}</p>
           ${
             priceRows
-              ? `<div class="shop-price-ledger" aria-label="${escapeHtml(s.name)} 最新價目表">
+              ? `<div class="shop-price-ledger" aria-label="${escapeHtml(s.name)} 最新實際標價">
                    <div class="shop-price-head">
-                     <span>店內熱賣品項</span>
-                     <span>最新參考價</span>
+                     <span>店內實查品項</span>
+                     <span>最新實際標價</span>
                    </div>
                    ${priceRows}
+                   ${s.priceSource ? `<p class="shop-price-source">${escapeHtml(s.priceSource)}</p>` : ''}
                  </div>`
               : `<p style="margin: 0; font-size: 12.5px;"><strong>推薦買：</strong>${escapeHtml(s.recommendedItems)}</p>`
           }

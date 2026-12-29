@@ -80,7 +80,8 @@ test('Dataset integrity: 30 unique items with valid categories, zones, images, p
   for (const shop of HONEST_SHOPS) {
     assert.match(shop.storefrontImage, /^assets\/shops\/[a-z0-9-]+\.jpg$/, `Invalid storefrontImage on ${shop.name}`);
     assert.ok(shop.mapsUrl && shop.mapsUrl.startsWith('https://'), `Missing mapsUrl on ${shop.name}`);
-    assert.ok(Array.isArray(shop.priceList) && shop.priceList.length >= 4, `Expected >=4 priceList rows on ${shop.name}`);
+    assert.ok(shop.priceSource && shop.priceSource.length >= 6, `Missing priceSource on ${shop.name}`);
+    assert.ok(Array.isArray(shop.priceList) && shop.priceList.length >= 5, `Expected >=5 priceList rows on ${shop.name}`);
     for (const row of shop.priceList) {
       assert.ok(row.name && row.minEgp > 0 && row.minEgp <= row.maxEgp, `Invalid priceList row on ${shop.name}: ${row.name}`);
     }
@@ -116,6 +117,7 @@ test('Currency conversion and formatting across EGP, TWD, USD, and DUAL', () => 
   assert.equal(formatPriceRange(35, 65, 'EGP', LEGACY_TEST_RATES), '35–65 EGP');
   assert.equal(formatPriceRange(160, 320, 'TWD', LEGACY_TEST_RATES), 'NT$ 100–200');
   assert.equal(formatPriceRange(150, 500, 'USD', LEGACY_TEST_RATES), '$3.0–$10');
+  assert.equal(formatPriceRange(4800, 4809, 'USD', LEGACY_TEST_RATES), '$96');
   assert.equal(formatPriceRange(420, 750, 'DUAL', LEGACY_TEST_RATES), '420–750 EGP (≈ $8.4–$15)');
 
   // Two-line price parts for dual EGP+USD display slots

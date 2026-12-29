@@ -100,14 +100,20 @@ export function formatPriceRange(minEgp, maxEgp, currency = 'EGP', rates = DEFAU
   const vMin = convertFromEgp(minEgp, currency, rates);
   const vMax = convertFromEgp(maxEgp, currency, rates);
   if (currency === 'TWD') {
-    return `NT$ ${Math.round(vMin).toLocaleString('en-US')}–${Math.round(vMax).toLocaleString('en-US')}`;
+    const rMin = Math.round(vMin).toLocaleString('en-US');
+    const rMax = Math.round(vMax).toLocaleString('en-US');
+    return rMin === rMax ? `NT$ ${rMin}` : `NT$ ${rMin}–${rMax}`;
   }
   if (currency === 'USD') {
     const dMin = vMin < 10 ? 1 : 0;
     const dMax = vMax < 10 ? 1 : 0;
-    return `$${vMin.toFixed(dMin)}–$${vMax.toFixed(dMax)}`;
+    const sMin = `$${vMin.toFixed(dMin)}`;
+    const sMax = `$${vMax.toFixed(dMax)}`;
+    return sMin === sMax ? sMin : `${sMin}–${sMax}`;
   }
-  return `${Math.round(vMin).toLocaleString('en-US')}–${Math.round(vMax).toLocaleString('en-US')} EGP`;
+  const eMin = Math.round(vMin).toLocaleString('en-US');
+  const eMax = Math.round(vMax).toLocaleString('en-US');
+  return eMin === eMax ? `${eMin} EGP` : `${eMin}–${eMax} EGP`;
 }
 
 /**
