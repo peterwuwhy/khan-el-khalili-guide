@@ -2231,24 +2231,168 @@ a {
 .zone-neutral { background: var(--accent-nile-soft); color: var(--accent-nile); }
 
 /* Editorial Directory Grids (Honest Shops, FX Tips, Scams — Zero Box Soup!) */
-.shops-grid,
+.shops-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 36px 28px;
+}
+
 .scams-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 24px 28px;
 }
 
-.shop-card,
-.scam-card {
-  padding-top: 14px;
+.shop-card {
+  display: flex;
+  flex-direction: column;
   border-top: 2px solid var(--rule-ink);
+  border-bottom: 1px solid var(--border);
+  padding-top: 14px;
+  padding-bottom: 16px;
+  min-width: 0;
+}
+
+.shop-photo-wrap {
+  margin: 0 0 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xs);
+  overflow: hidden;
+  background: var(--bg-surface-alt);
+}
+
+.shop-photo-wrap img {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  display: block;
+}
+
+.shop-photo-cue {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 7px 10px;
+  background: var(--bg-surface);
+  border-top: 1px solid var(--border);
+  font-size: 11.5px;
+  color: var(--ink-secondary);
+  line-height: 1.35;
+}
+
+.shop-photo-tag {
+  flex-shrink: 0;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--accent-primary);
+  padding: 1px 5px;
+  border: 1px solid var(--accent-primary);
+  border-radius: 2px;
+}
+
+.shop-card-body {
   display: flex;
   flex-direction: column;
   gap: 7px;
+  flex: 1;
+  min-width: 0;
+}
+
+.shop-head-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.shop-updated {
+  font-size: 10.5px;
+  color: var(--ink-muted);
+  white-space: nowrap;
+}
+
+.shop-desc {
+  margin: 0;
+  font-size: 13px;
+  color: var(--ink-secondary);
+  line-height: 1.55;
+}
+
+.shop-price-ledger {
+  margin: 6px 0 4px;
+  border-top: 1.5px solid var(--rule-ink);
+  border-bottom: 1px solid var(--border-strong);
+  background: var(--bg-surface);
+}
+
+.shop-price-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 6px 10px;
+  background: var(--bg-surface-alt);
+  border-bottom: 1px solid var(--border);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--ink-muted);
+}
+
+.shop-price-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  padding: 7px 10px;
+  border-bottom: 1px solid var(--border);
+  font-size: 12.5px;
+}
+
+.shop-price-row:last-child {
+  border-bottom: none;
+}
+
+.shop-price-item {
+  color: var(--ink-primary);
+  font-weight: 500;
+  line-height: 1.35;
+  min-width: 0;
+}
+
+.shop-price-unit {
+  font-size: 11px;
+  color: var(--ink-muted);
+  font-weight: 400;
+  margin-left: 2px;
+}
+
+.shop-price-val {
+  flex-shrink: 0;
+  text-align: right;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--accent-brass);
+  white-space: nowrap;
+  line-height: 1.25;
+}
+
+.shop-price-val .price-sub {
+  display: block;
+  margin-left: 0;
+  margin-top: 1px;
+  color: var(--ink-muted);
+  font-size: 10.5px;
+  font-weight: 500;
 }
 
 .scam-card {
-  border-top-color: var(--accent-terracotta);
+  padding-top: 14px;
+  border-top: 2px solid var(--accent-terracotta);
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
 }
 
 .shop-badge {
@@ -2263,7 +2407,7 @@ a {
 .scam-card h4 {
   margin: 0;
   font-family: var(--font-display);
-  font-size: 16.5px;
+  font-size: 17px;
   line-height: 1.3;
 }
 
@@ -2275,10 +2419,24 @@ a {
 
 .shop-tip-box {
   margin-top: auto;
-  padding-top: 8px;
+  padding-top: 10px;
   border-top: 1px dashed var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
   font-size: 12.5px;
   color: var(--ink-primary);
+}
+
+.shop-tip-text {
+  margin: 0;
+  line-height: 1.5;
+}
+
+.shop-maps-link {
+  align-self: flex-start;
+  text-decoration: underline;
+  font-size: 12px;
 }
 
 .fx-tips-grid {

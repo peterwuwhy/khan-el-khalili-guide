@@ -461,6 +461,7 @@ function renderAllDynamicViews() {
   renderCatalogGrid();
   renderBonusFinds();
   renderHaggleOutput();
+  renderHonestShopsAndScams();
   renderDecoderOutput();
   renderChecklistPanel();
 }
@@ -1594,17 +1595,68 @@ function renderZoneDetail() {
 function renderHonestShopsAndScams() {
   const shopsGrid = document.getElementById('honest-shops-grid');
   if (shopsGrid) {
-    shopsGrid.innerHTML = HONEST_SHOPS.map(
-      (s) => `
-      <article class="shop-card">
-        <span class="shop-badge">${escapeHtml(s.badge)}</span>
-        <h4>${escapeHtml(s.name)}</h4>
-        <p class="shop-loc">${escapeHtml(s.location)} · ${escapeHtml(s.hours)}</p>
-        <p style="margin: 0; font-size: 13px; color: var(--ink-secondary);">${escapeHtml(s.highlights)}</p>
-        <p style="margin: 0; font-size: 12.5px;"><strong>推薦買：</strong>${escapeHtml(s.recommendedItems)}</p>
-        <div class="shop-tip-box"><strong>內行用法：</strong>${escapeHtml(s.proTip)}</div>
-      </article>`
-    ).join('');
+    shopsGrid.innerHTML = HONEST_SHOPS.map((s, idx) => {
+      const num = String(idx + 1).padStart(2, '0');
+      const priceRows = Array.isArray(s.priceList)
+        ? s.priceList
+            .map((p) => {
+              const priceHtml =
+                p.minEgp === p.maxEgp ? fmtStack(p.minEgp) : fmtRangeStack(p.minEgp, p.maxEgp);
+              return `
+                <div class="shop-price-row">
+                  <span class="shop-price-item">
+                    ${escapeHtml(p.name)}
+                    ${p.unit ? `<span class="shop-price-unit">/ ${escapeHtml(p.unit)}</span>` : ''}
+                  </span>
+                  <span class="shop-price-val mono">${priceHtml}</span>
+                </div>`;
+            })
+            .join('')
+        : '';
+
+      return `
+      <article class="shop-card" id="shop-${escapeHtml(s.id || num)}">
+        ${
+          s.storefrontImage
+            ? `<figure class="shop-photo-wrap">
+                 <img src="${escapeHtml(s.storefrontImage)}" alt="${escapeHtml(s.name)} 店門口外觀參考" loading="lazy" width="720" height="540" />
+                 <figcaption class="shop-photo-cue">
+                   <span class="shop-photo-tag">門面示意</span>
+                   <span>${escapeHtml(s.entranceCue || s.location)}</span>
+                 </figcaption>
+               </figure>`
+            : ''
+        }
+        <div class="shop-card-body">
+          <div class="shop-head-row">
+            <span class="shop-badge">${num} · ${escapeHtml(s.badge)}</span>
+            ${s.priceUpdated ? `<span class="shop-updated mono">${escapeHtml(s.priceUpdated)}</span>` : ''}
+          </div>
+          <h4>${escapeHtml(s.name)}</h4>
+          <p class="shop-loc">${escapeHtml(s.location)} · ${escapeHtml(s.hours)}</p>
+          <p class="shop-desc">${escapeHtml(s.highlights)}</p>
+          ${
+            priceRows
+              ? `<div class="shop-price-ledger" aria-label="${escapeHtml(s.name)} 最新價目表">
+                   <div class="shop-price-head">
+                     <span>店內熱賣品項</span>
+                     <span>最新參考價</span>
+                   </div>
+                   ${priceRows}
+                 </div>`
+              : `<p style="margin: 0; font-size: 12.5px;"><strong>推薦買：</strong>${escapeHtml(s.recommendedItems)}</p>`
+          }
+          <div class="shop-tip-box">
+            <p class="shop-tip-text"><strong>內行用法：</strong>${escapeHtml(s.proTip)}</p>
+            ${
+              s.mapsUrl
+                ? `<a href="${escapeHtml(s.mapsUrl)}" target="_blank" rel="noopener noreferrer" class="link-action shop-maps-link">Google Maps 實景與導航 ↗</a>`
+                : ''
+            }
+          </div>
+        </div>
+      </article>`;
+    }).join('');
   }
 
   const fxTipsWrapper = document.getElementById('usd-egp-tips-wrapper');

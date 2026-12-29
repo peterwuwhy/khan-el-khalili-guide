@@ -77,6 +77,14 @@ test('Dataset integrity: 30 unique items with valid categories, zones, images, p
 
   assert.equal(ZONES.length, 7);
   assert.equal(HONEST_SHOPS.length, 6);
+  for (const shop of HONEST_SHOPS) {
+    assert.match(shop.storefrontImage, /^assets\/shops\/[a-z0-9-]+\.jpg$/, `Invalid storefrontImage on ${shop.name}`);
+    assert.ok(shop.mapsUrl && shop.mapsUrl.startsWith('https://'), `Missing mapsUrl on ${shop.name}`);
+    assert.ok(Array.isArray(shop.priceList) && shop.priceList.length >= 4, `Expected >=4 priceList rows on ${shop.name}`);
+    for (const row of shop.priceList) {
+      assert.ok(row.name && row.minEgp > 0 && row.minEgp <= row.maxEgp, `Invalid priceList row on ${shop.name}: ${row.name}`);
+    }
+  }
   assert.equal(SCAMS.length, 8);
   assert.equal(ARABIC_PHRASES.length, 12);
 

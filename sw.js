@@ -1,4 +1,4 @@
-const CACHE_NAME = 'khan-el-khalili-guide-v6';
+const CACHE_NAME = 'khan-el-khalili-guide-v7';
 const ASSETS = [
   './',
   './index.html',
@@ -27,12 +27,14 @@ self.addEventListener('activate', (event) => {
   );
 });
 
-// Cache-first runtime caching for item photos; network-first for HTML/JS/CSS app shell
+// Cache-first runtime caching for item & shop photos; network-first for HTML/JS/CSS app shell
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
 
   const url = new URL(event.request.url);
-  const isItemPhoto = url.origin === self.location.origin && url.pathname.includes('/assets/items/');
+  const isItemPhoto =
+    url.origin === self.location.origin &&
+    (url.pathname.includes('/assets/items/') || url.pathname.includes('/assets/shops/'));
 
   if (isItemPhoto) {
     event.respondWith(
