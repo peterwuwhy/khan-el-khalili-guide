@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, existsSync } from 'node:fs';
 
 import {
   DEFAULT_RATES,
@@ -9,6 +9,7 @@ import {
   ITEMS,
   ZONES,
   HONEST_SHOPS,
+  FOOD_SPOTS,
   SCAMS,
   ARABIC_PHRASES,
   PRESET_PACKS,
@@ -410,6 +411,32 @@ test('Catalog filterAndSortItems accurately filters by zoneId across all 7 zones
   assert.ok(goldCartouches.some((i) => i.id === 'gold-cartouche'));
   assert.ok(goldCartouches.some((i) => i.id === 'silver-cartouche'));
   assert.ok(goldCartouches.every((i) => i.zoneId === 'gold'));
+});
+
+test('FOOD_SPOTS dataset integrity: 6 verified restaurants & street food spots with real photos, menus, and sources', () => {
+  assert.equal(FOOD_SPOTS.length, 6, 'Expected 6 curated Khan el-Khalili restaurants & street food spots');
+  const validCats = new Set(['meal', 'cafe', 'dessert', 'street']);
+  const validLangs = new Set(['AR', 'JA', 'FR', 'EN']);
+  const ids = new Set();
+
+  for (const spot of FOOD_SPOTS) {
+    assert.ok(spot.id && !ids.has(spot.id), `Duplicate or missing food spot id: ${spot.id}`);
+    ids.add(spot.id);
+    assert.ok(validCats.has(spot.category), `Invalid food category on ${spot.id}: ${spot.category}`);
+    assert.ok(spot.name && spot.arabicName && spot.mustOrder && spot.diningTip, `Missing core copy on ${spot.id}`);
+    assert.match(spot.photo, /^assets\/food\/[a-z0-9-]+\.jpg$/, `Invalid photo path on ${spot.id}: ${spot.photo}`);
+    assert.ok(existsSync(new URL(`../${spot.photo}`, import.meta.url)), `Missing food photo file on disk: ${spot.photo}`);
+    assert.ok(spot.mapsUrl && spot.mapsUrl.startsWith('https://'), `Invalid mapsUrl on ${spot.id}`);
+    assert.ok(Array.isArray(spot.priceList) && spot.priceList.length >= 5, `Expected >=5 menu rows on ${spot.id}`);
+    for (const row of spot.priceList) {
+      assert.ok(row.name && row.minEgp > 0 && row.minEgp <= row.maxEgp, `Invalid menu row on ${spot.id}: ${row.name}`);
+    }
+    assert.ok(Array.isArray(spot.priceSourceUrls) && spot.priceSourceUrls.length >= 2, `Expected >=2 verified source URLs on ${spot.id}`);
+    for (const src of spot.priceSourceUrls) {
+      assert.ok(validLangs.has(src.lang), `Invalid source lang on ${spot.id}: ${src.lang}`);
+      assert.ok(typeof src.url === 'string' && src.url.startsWith('https://'), `Invalid source URL on ${spot.id}`);
+    }
+  }
 });
 
 

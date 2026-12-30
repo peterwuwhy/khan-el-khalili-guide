@@ -35,6 +35,7 @@ const USD_EGP_TIPS = Array.isArray(DATA.USD_EGP_TIPS) ? DATA.USD_EGP_TIPS : [];
 const BONUS_FINDS = Array.isArray(DATA.BONUS_FINDS) ? DATA.BONUS_FINDS : [];
 const MAP_LANDMARKS = Array.isArray(DATA.MAP_LANDMARKS) ? DATA.MAP_LANDMARKS : [];
 const MAP_ROUTES = Array.isArray(DATA.MAP_ROUTES) ? DATA.MAP_ROUTES : [];
+const FOOD_SPOTS = Array.isArray(DATA.FOOD_SPOTS) ? DATA.FOOD_SPOTS : [];
 
 const STORAGE_KEY = 'khan_el_khalili_guide_v3';
 
@@ -48,6 +49,7 @@ const state = {
   quickInputCurrency: 'EGP', // 'EGP' | 'USD'
   quickAskRaw: 1000,
   quickAskEgp: 1000,
+  foodFilter: 'all', // 'all' | 'meal' | 'cafe' | 'dessert' | 'street'
   catalog: {
     category: 'all',
     search: '',
@@ -1658,7 +1660,7 @@ function renderHonestShopsAndScams() {
             ${s.priceUpdated ? `<span class="shop-updated mono">${escapeHtml(s.priceUpdated)}</span>` : ''}
           </div>
           <h4>${escapeHtml(s.name)}</h4>
-          <p class="shop-loc">${escapeHtml(s.location)} · ${escapeHtml(s.hours)}</p>
+          <p class="shop-loc"><span dir="auto">${escapeHtml(s.location)}</span> · <span dir="ltr">${escapeHtml(s.hours)}</span></p>
           <p class="shop-desc">${escapeHtml(s.highlights)}</p>
           ${
             priceRows
@@ -1691,6 +1693,8 @@ function renderHonestShopsAndScams() {
       </article>`;
     }).join('');
   }
+
+  renderFoodSpots();
 
   const fxTipsWrapper = document.getElementById('usd-egp-tips-wrapper');
   const fxTipsGrid = document.getElementById('usd-egp-tips-grid');
@@ -1736,6 +1740,131 @@ function renderHonestShopsAndScams() {
       </article>`
     ).join('');
   }
+}
+
+function renderFoodSpots() {
+  const filterBar = document.getElementById('food-filter-bar');
+  const foodGrid = document.getElementById('food-spots-grid');
+  if (!foodGrid) return;
+
+  const filters = [
+    { id: 'all', label: `全部美食 (${FOOD_SPOTS.length})` },
+    { id: 'meal', label: '正餐・烤鴿・碳烤' },
+    { id: 'cafe', label: '百年茶館' },
+    { id: 'dessert', label: '百年甜點' },
+    { id: 'street', label: '銅板小吃' },
+  ];
+
+  if (filterBar) {
+    filterBar.innerHTML = filters
+      .map(
+        (f) =>
+          `<button type="button" class="chip js-food-filter ${state.foodFilter === f.id ? 'active' : ''}" data-food-cat="${f.id}" aria-pressed="${state.foodFilter === f.id ? 'true' : 'false'}">${escapeHtml(f.label)}</button>`
+      )
+      .join('');
+    filterBar.querySelectorAll('.js-food-filter').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.foodFilter = btn.dataset.foodCat || 'all';
+        renderFoodSpots();
+      });
+    });
+  }
+
+  const visibleSpots =
+    state.foodFilter === 'all' ? FOOD_SPOTS : FOOD_SPOTS.filter((f) => f.category === state.foodFilter);
+
+  foodGrid.innerHTML = visibleSpots
+    .map((f, idx) => {
+      const num = String(idx + 1).padStart(2, '0');
+      const priceRows = Array.isArray(f.priceList)
+        ? f.priceList
+            .map((p) => {
+              const priceHtml =
+                p.minEgp === p.maxEgp ? fmtStack(p.minEgp) : fmtRangeStack(p.minEgp, p.maxEgp);
+              return `
+                <div class="shop-price-row">
+                  <span class="shop-price-item">
+                    ${escapeHtml(p.name)}
+                    ${p.unit ? `<span class="shop-price-unit">/ ${escapeHtml(p.unit)}</span>` : ''}
+                  </span>
+                  <span class="shop-price-val mono">${priceHtml}</span>
+                </div>`;
+            })
+            .join('')
+        : '';
+
+      const sourcePills = Array.isArray(f.priceSourceUrls)
+        ? f.priceSourceUrls
+            .filter((src) => src && typeof src.url === 'string' && src.url.startsWith('https://'))
+            .map((src) => {
+              const langBadge =
+                src.lang === 'EN' && typeof src.label === 'string' && src.label.includes('官網')
+                  ? '官網'
+                  : src.lang || 'EN';
+              return `<a href="${escapeHtml(src.url)}" target="_blank" rel="noopener noreferrer" class="shop-source-pill" title="${escapeHtml(src.date ? `${src.label} (${src.date})` : src.label)}"><span class="shop-source-lang">${escapeHtml(langBadge)}</span><span>${escapeHtml(src.label)} ↗</span></a>`;
+            })
+            .join('')
+        : '';
+
+      const isDishPhoto = f.photoTag === '餐點實拍';
+
+      return `
+      <article class="shop-card food-card" id="food-${escapeHtml(f.id || num)}">
+        ${
+          f.photo
+            ? `<figure class="shop-photo-wrap">
+                 <img src="${escapeHtml(f.photo)}" alt="${escapeHtml(f.name)} 實拍照片" width="720" height="540" decoding="async" />
+                 <figcaption class="shop-photo-cue">
+                   <span class="shop-photo-tag ${isDishPhoto ? 'food-dish-tag' : ''}">${escapeHtml(f.photoTag || '現場實景')}</span>
+                   <span>${escapeHtml(f.photoCue || f.location)}</span>
+                 </figcaption>
+               </figure>`
+            : ''
+        }
+        <div class="shop-card-body">
+          <div class="shop-head-row">
+            <span class="shop-badge">${num} · ${escapeHtml(f.badge)}</span>
+            ${f.priceUpdated ? `<span class="shop-updated mono">${escapeHtml(f.priceUpdated)}</span>` : ''}
+          </div>
+          <h4>${escapeHtml(f.name)}</h4>
+          ${f.arabicName ? `<p class="food-ar-sub">${escapeHtml(f.arabicName)}</p>` : ''}
+          <p class="shop-loc">
+            ${f.walkTime ? `<span class="food-walk-pill">${escapeHtml(f.walkTime)}</span>` : ''}
+            <span dir="auto">${escapeHtml(f.location)}</span> · <span dir="ltr">${escapeHtml(f.hours)}</span>
+          </p>
+          <p class="shop-desc">${escapeHtml(f.highlights)}</p>
+          ${f.mustOrder ? `<div class="food-must-order"><strong>必點招牌：</strong>${escapeHtml(f.mustOrder)}</div>` : ''}
+          ${
+            priceRows
+              ? `<div class="shop-price-ledger" aria-label="${escapeHtml(f.name)} 2026 實查菜單價">
+                   <div class="shop-price-head">
+                     <span>招牌餐點與飲品</span>
+                     <span>2026 實查菜單價</span>
+                   </div>
+                   ${priceRows}
+                   ${
+                     f.priceSource || sourcePills
+                       ? `<footer class="shop-price-source">
+                            ${f.priceSource ? `<span>${escapeHtml(f.priceSource)}</span>` : ''}
+                            ${sourcePills ? `<div class="shop-source-links">${sourcePills}</div>` : ''}
+                          </footer>`
+                       : ''
+                   }
+                 </div>`
+              : ''
+          }
+          <div class="shop-tip-box">
+            <p class="shop-tip-text"><strong>點餐與防坑提醒：</strong>${escapeHtml(f.diningTip)}</p>
+            ${
+              f.mapsUrl
+                ? `<a href="${escapeHtml(f.mapsUrl)}" target="_blank" rel="noopener noreferrer" class="link-action shop-maps-link">Google Maps 位置與導航 ↗</a>`
+                : ''
+            }
+          </div>
+        </div>
+      </article>`;
+    })
+    .join('');
 }
 
 // ==================== Panel 4: Arabic Cards & Eastern Numerals Decoder ====================
@@ -2255,6 +2384,22 @@ function init() {
     }, 100);
   });
 
+  document.getElementById('hero-go-food')?.addEventListener('click', () => {
+    switchTab('map', { scrollToMain: true });
+    setTimeout(() => {
+      document.getElementById('food-spots-anchor')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 100);
+  });
+
+  document.querySelectorAll('.js-map-jump').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const targetId = btn.dataset.target;
+      if (targetId) {
+        document.getElementById(targetId)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+    });
+  });
+
   // Currency switcher
   document.querySelectorAll('.currency-btn').forEach((btn) => {
     btn.classList.toggle('active', btn.dataset.currency === state.currency);
@@ -2321,15 +2466,23 @@ function init() {
   renderAllDynamicViews();
 
   const validHashTabs = ['catalog', 'haggle', 'map', 'arabic', 'checklist'];
-  const hashTab = window.location.hash.replace('#', '');
-  if (validHashTabs.includes(hashTab)) {
-    switchTab(hashTab, { scrollToMain: hashTab !== 'catalog', scrollBehavior: 'auto' });
-  }
-  window.addEventListener('hashchange', () => {
-    const nextTab = window.location.hash.replace('#', '');
-    if (validHashTabs.includes(nextTab)) {
-      switchTab(nextTab, { scrollToMain: nextTab !== 'catalog', scrollBehavior: 'smooth' });
+  const applyHashRoute = (hashRaw, behavior = 'auto') => {
+    const hashTab = String(hashRaw || '').replace('#', '');
+    if (hashTab === 'food') {
+      switchTab('map', { scrollToMain: false, scrollBehavior: behavior });
+      setTimeout(() => {
+        document.getElementById('food-spots-anchor')?.scrollIntoView({ behavior, block: 'start' });
+      }, 100);
+      return;
     }
+    if (validHashTabs.includes(hashTab)) {
+      switchTab(hashTab, { scrollToMain: hashTab !== 'catalog', scrollBehavior: behavior });
+    }
+  };
+
+  applyHashRoute(window.location.hash, 'auto');
+  window.addEventListener('hashchange', () => {
+    applyHashRoute(window.location.hash, 'smooth');
   });
 
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {

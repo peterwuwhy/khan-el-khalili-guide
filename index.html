@@ -144,6 +144,7 @@
             <button type="button" class="btn btn-primary btn-sm" id="hero-load-pack">載入新手必買包</button>
             <button type="button" class="btn btn-secondary btn-sm" id="hero-start-haggle">殺價試算</button>
             <button type="button" class="link-action" id="hero-go-shops">6 間明碼良心店 →</button>
+            <button type="button" class="link-action" id="hero-go-food">6 間必吃餐廳小吃 →</button>
           </div>
         </div>
       </div>
@@ -312,8 +313,14 @@
       <section id="panel-map" class="tab-panel" role="tabpanel" aria-labelledby="tab-btn-map">
         <div class="panel-head">
           <div>
-            <h2 class="panel-title">分區攻略地圖與實戰動線</h2>
-            <p class="panel-desc">依真實開羅古城街廓繪製（Al-Hussein 廣場・Al-Muizz 大街・Al-Azhar 大街）。點選區域或地標查看步行時間、代表實拍與 Google Maps 導航。</p>
+            <h2 class="panel-title">分區攻略地圖、必吃美食與實戰動線</h2>
+            <p class="panel-desc">依真實開羅古城街廓繪製（Al-Hussein 廣場・Al-Muizz 大街・Al-Azhar 大街）。點選區域查看動線，或一鍵跳轉明碼店、必吃餐廳小吃與防坑守則。</p>
+          </div>
+          <div class="map-quick-jumps" role="navigation" aria-label="地圖頁快速跳轉">
+            <button type="button" class="chip js-map-jump" data-target="honest-shops-anchor">6 間明碼店</button>
+            <button type="button" class="chip js-map-jump" data-target="food-spots-anchor">6 間必吃餐廳小吃</button>
+            <button type="button" class="chip js-map-jump" data-target="usd-egp-tips-anchor">美金／埃鎊守則</button>
+            <button type="button" class="chip js-map-jump" data-target="scams-anchor">8 大防坑</button>
           </div>
         </div>
 
@@ -524,12 +531,16 @@
         <div class="section-rule" id="honest-shops-anchor"><span>6 間明碼標價良心店</span></div>
         <div class="shops-grid" id="honest-shops-grid"></div>
 
+        <div class="section-rule" id="food-spots-anchor"><span>6 間哈利利推薦餐廳與必吃小吃</span></div>
+        <div class="food-filter-bar" id="food-filter-bar" role="group" aria-label="篩選餐廳與小吃類型"></div>
+        <div class="shops-grid food-grid" id="food-spots-grid"></div>
+
         <div id="usd-egp-tips-wrapper">
           <div class="section-rule" id="usd-egp-tips-anchor"><span>美金 USD vs 埃鎊 EGP 付款守則</span></div>
           <div class="fx-tips-grid" id="usd-egp-tips-grid"></div>
         </div>
 
-        <div class="section-rule"><span>8 大經典坑客套路與反制</span></div>
+        <div class="section-rule" id="scams-anchor"><span>8 大經典坑客套路與反制</span></div>
         <div class="scams-grid" id="scams-grid"></div>
       </section>
 
