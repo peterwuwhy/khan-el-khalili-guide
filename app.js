@@ -52,6 +52,7 @@ const state = {
     category: 'all',
     search: '',
     tierOnly: 'all',
+    zoneId: 'all',
     sortBy: 'recommended',
     viewMode: 'cards', // 'cards' | 'table'
   },
@@ -481,6 +482,7 @@ function renderCategoryStrip() {
   container.querySelectorAll('.cat-pill').forEach((btn) => {
     btn.addEventListener('click', () => {
       state.catalog.category = btn.dataset.cat;
+      state.catalog.zoneId = 'all';
       renderCategoryStrip();
       renderCatalogGrid();
     });
@@ -494,7 +496,13 @@ function renderCatalogGrid() {
 
   const list = filterAndSortItems(ITEMS, state.catalog);
   if (countEl) {
-    countEl.textContent = `顯示 ${list.length} / ${ITEMS.length} 項商品`;
+    const activeZone =
+      state.catalog.zoneId && state.catalog.zoneId !== 'all'
+        ? ZONES.find((z) => z.id === state.catalog.zoneId)
+        : null;
+    countEl.textContent = activeZone
+      ? `顯示 ${list.length} / ${ITEMS.length} 項商品 · ${activeZone.code} ${activeZone.name}`
+      : `顯示 ${list.length} / ${ITEMS.length} 項商品`;
   }
 
   if (!list.length) {
@@ -505,7 +513,7 @@ function renderCatalogGrid() {
         <button type="button" class="btn btn-secondary btn-sm" id="reset-catalog-filters">重設所有篩選條件</button>
       </div>`;
     document.getElementById('reset-catalog-filters')?.addEventListener('click', () => {
-      state.catalog = { ...state.catalog, category: 'all', search: '', tierOnly: 'all', sortBy: 'recommended' };
+      state.catalog = { ...state.catalog, category: 'all', search: '', tierOnly: 'all', zoneId: 'all', sortBy: 'recommended' };
       document.getElementById('catalog-search').value = '';
       document.getElementById('catalog-sort').value = 'recommended';
       document.querySelectorAll('.quick-filters .chip').forEach((c) => {
@@ -1583,9 +1591,13 @@ function renderZoneDetail() {
   document.getElementById('zone-filter-catalog')?.addEventListener('click', () => {
     state.catalog.category = 'all';
     state.catalog.tierOnly = 'all';
-    state.catalog.search =
-      z.id === 'fixed' ? 'Jordi' : z.id === 'gold' ? '925' : z.id === 'copper' ? '銅' : z.id === 'spice' ? '香料' : '棉';
-    document.getElementById('catalog-search').value = state.catalog.search;
+    state.catalog.search = '';
+    state.catalog.zoneId = z.id;
+    const searchEl = document.getElementById('catalog-search');
+    if (searchEl) searchEl.value = '';
+    document.querySelectorAll('.quick-filters .chip').forEach((c) => {
+      c.classList.toggle('active', c.dataset.tier === 'all');
+    });
     renderCategoryStrip();
     renderCatalogGrid();
     switchTab('catalog', { scrollToMain: true });
@@ -1610,6 +1622,19 @@ function renderHonestShopsAndScams() {
                   </span>
                   <span class="shop-price-val mono">${priceHtml}</span>
                 </div>`;
+            })
+            .join('')
+        : '';
+
+      const sourcePills = Array.isArray(s.priceSourceUrls)
+        ? s.priceSourceUrls
+            .filter((src) => src && typeof src.url === 'string' && src.url.startsWith('https://'))
+            .map((src) => {
+              const langBadge =
+                src.lang === 'EN' && typeof src.label === 'string' && src.label.includes('官網')
+                  ? '官網'
+                  : src.lang || 'EN';
+              return `<a href="${escapeHtml(src.url)}" target="_blank" rel="noopener noreferrer" class="shop-source-pill" title="${escapeHtml(src.date ? `${src.label} (${src.date})` : src.label)}"><span class="shop-source-lang">${escapeHtml(langBadge)}</span><span>${escapeHtml(src.label)} ↗</span></a>`;
             })
             .join('')
         : '';
@@ -1643,7 +1668,14 @@ function renderHonestShopsAndScams() {
                      <span>最新實際標價</span>
                    </div>
                    ${priceRows}
-                   ${s.priceSource ? `<p class="shop-price-source">${escapeHtml(s.priceSource)}</p>` : ''}
+                   ${
+                     s.priceSource || sourcePills
+                       ? `<footer class="shop-price-source">
+                            ${s.priceSource ? `<span>${escapeHtml(s.priceSource)}</span>` : ''}
+                            ${sourcePills ? `<div class="shop-source-links">${sourcePills}</div>` : ''}
+                          </footer>`
+                       : ''
+                   }
                  </div>`
               : `<p style="margin: 0; font-size: 12.5px;"><strong>推薦買：</strong>${escapeHtml(s.recommendedItems)}</p>`
           }
@@ -2243,6 +2275,7 @@ function init() {
   // Catalog search, sort, quick filters
   document.getElementById('catalog-search')?.addEventListener('input', (e) => {
     state.catalog.search = e.target.value;
+    state.catalog.zoneId = 'all';
     renderCatalogGrid();
   });
 
@@ -2254,6 +2287,7 @@ function init() {
   document.querySelectorAll('.quick-filters .chip').forEach((chip) => {
     chip.addEventListener('click', () => {
       state.catalog.tierOnly = chip.dataset.tier;
+      state.catalog.zoneId = 'all';
       document.querySelectorAll('.quick-filters .chip').forEach((c) => c.classList.toggle('active', c === chip));
       renderCatalogGrid();
     });

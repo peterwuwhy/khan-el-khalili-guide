@@ -1,8 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 
 import {
   DEFAULT_RATES,
+  VERIFIED_SOURCES,
   CATEGORIES,
   ITEMS,
   ZONES,
@@ -287,5 +289,127 @@ test('Street quick-filter (under200) and bilingual counter-offer flashcard build
   assert.equal(card.usdEquivalent, '$6.4');
   assert.ok(card.fxSummary.includes('$6.4'));
   assert.ok(card.fxSummary.includes('NT$ 200'));
+  assert.ok(card.phonetic.includes('給內'));
+  assert.ok(card.egpVsUsdNote.includes('7–15%'));
 });
+
+test('Gold & silver cross-table consistency between ITEMS and El-Sagha live board', () => {
+  const goldCartouche = ITEMS.find((i) => i.id === 'gold-cartouche');
+  const silverCartouche = ITEMS.find((i) => i.id === 'silver-cartouche');
+  const elSagha = HONEST_SHOPS.find((s) => s.id === 'el-sagha-gold');
+  assert.ok(goldCartouche && silverCartouche && elSagha);
+
+  const row18k = elSagha.priceList.find((r) => r.name.includes('18K'));
+  const row21k = elSagha.priceList.find((r) => r.name.includes('21K'));
+  const row925 = elSagha.priceList.find((r) => r.name.includes('925 純銀原料'));
+  assert.ok(row18k && row21k && row925);
+
+  assert.ok(
+    goldCartouche.floorEgp > 2 * row18k.minEgp,
+    `gold-cartouche floorEgp (${goldCartouche.floorEgp}) must exceed 2g of 18K gold (${2 * row18k.minEgp})`
+  );
+  assert.ok(
+    goldCartouche.fairMaxEgp > 4 * row21k.minEgp,
+    `gold-cartouche fairMaxEgp (${goldCartouche.fairMaxEgp}) must exceed 4g of 21K gold (${4 * row21k.minEgp})`
+  );
+  assert.ok(goldCartouche.touristAskEgp > goldCartouche.fairMaxEgp);
+  assert.ok(row925.minEgp >= 68 && row925.maxEgp >= 72);
+  assert.ok(silverCartouche.qualityChecks.some((c) => c.includes('68–72')));
+});
+
+test('Clickable verified source URLs on HONEST_SHOPS and trilingual VERIFIED_SOURCES export', () => {
+  const validLangs = new Set(['AR', 'JA', 'FR', 'EN']);
+
+  for (const shop of HONEST_SHOPS) {
+    assert.ok(
+      Array.isArray(shop.priceSourceUrls) && shop.priceSourceUrls.length >= 1,
+      `Expected non-empty priceSourceUrls on ${shop.id}`
+    );
+    for (const src of shop.priceSourceUrls) {
+      assert.ok(typeof src.label === 'string' && src.label.trim().length > 0, `Missing label on ${shop.id}`);
+      assert.ok(validLangs.has(src.lang), `Invalid lang "${src.lang}" on ${shop.id}`);
+      assert.ok(typeof src.date === 'string' && /^\d{4}-\d{2}(-\d{2})?$/.test(src.date), `Invalid date "${src.date}" on ${shop.id}`);
+      assert.ok(typeof src.url === 'string' && src.url.startsWith('https://'), `Invalid url "${src.url}" on ${shop.id}`);
+    }
+  }
+
+  assert.ok(VERIFIED_SOURCES && typeof VERIFIED_SOURCES === 'object', 'Expected VERIFIED_SOURCES export');
+  const allVerified = [
+    ...(VERIFIED_SOURCES.fx || []),
+    ...(VERIFIED_SOURCES.bullion || []),
+    ...(VERIFIED_SOURCES.consularAndCustoms || []),
+    ...(VERIFIED_SOURCES.craftsAndCulture || []),
+  ];
+  assert.ok(allVerified.length >= 10, 'Expected comprehensive VERIFIED_SOURCES list');
+
+  const langsPresent = new Set();
+  for (const src of allVerified) {
+    assert.ok(typeof src.label === 'string' && src.label.trim().length > 0);
+    assert.ok(validLangs.has(src.lang), `Invalid lang in VERIFIED_SOURCES: ${src.lang}`);
+    assert.ok(typeof src.date === 'string' && /^\d{4}-\d{2}(-\d{2})?$/.test(src.date));
+    assert.ok(typeof src.url === 'string' && src.url.startsWith('https://'));
+    langsPresent.add(src.lang);
+  }
+  assert.ok(langsPresent.has('AR'), 'VERIFIED_SOURCES must include Arabic (AR) sources');
+  assert.ok(langsPresent.has('JA'), 'VERIFIED_SOURCES must include Japanese (JA) sources');
+  assert.ok(langsPresent.has('FR'), 'VERIFIED_SOURCES must include French (FR) sources');
+});
+
+test('Zero regression of fixed factual, address, historical, and Arabic linguistic errors in data.js', () => {
+  const dataSource = readFileSync(new URL('../data.js', import.meta.url), 'utf8');
+  const bannedStrings = [
+    '汗哈利利',
+    'السيرجاني',
+    '50 Brazil St',
+    '奧斯曼商隊驛站',
+    '諾貝爾獎作家紀念館',
+    '週五常公休',
+    'بكم ده؟',
+    'ده أصلي يدوي؟',
+    '當日國際牌價',
+  ];
+  for (const banned of bannedStrings) {
+    assert.ok(!dataSource.includes(banned), `Regression detected: "${banned}" must not appear in data.js`);
+  }
+});
+
+test('Haggling calculator respects referenceItem floorEgp for bullion-linked items like gold-cartouche', () => {
+  const goldCartouche = ITEMS.find((i) => i.id === 'gold-cartouche');
+  assert.ok(goldCartouche && goldCartouche.floorEgp >= 10000);
+
+  for (const zoneType of ['entrance', 'middle', 'deep', 'fixed']) {
+    const strat = calculateHaggleStrategy({
+      askingPriceEgp: goldCartouche.touristAskEgp,
+      zoneType,
+      quantity: 1,
+      referenceItem: goldCartouche,
+    });
+    assert.equal(strat.valid, true);
+    assert.ok(
+      strat.openingCounter >= goldCartouche.floorEgp,
+      `Expected openingCounter (${strat.openingCounter}) >= floorEgp (${goldCartouche.floorEgp}) in zone ${zoneType}`
+    );
+    assert.ok(strat.openingCounter <= strat.targetMin);
+    assert.ok(strat.targetMin <= strat.targetMax);
+  }
+});
+
+test('Catalog filterAndSortItems accurately filters by zoneId across all 7 zones while staying backward-compatible', () => {
+  const allUnfiltered = filterAndSortItems(ITEMS);
+  assert.equal(allUnfiltered.length, ITEMS.length);
+
+  for (const zone of ZONES) {
+    const expectedIds = ITEMS.filter((i) => i.zoneId === zone.id).map((i) => i.id).sort();
+    const filtered = filterAndSortItems(ITEMS, { zoneId: zone.id });
+    const actualIds = filtered.map((i) => i.id).sort();
+    assert.deepEqual(actualIds, expectedIds, `zoneId="${zone.id}" filtering mismatch`);
+  }
+
+  // Combining zoneId with search/tier narrows properly
+  const goldCartouches = filterAndSortItems(ITEMS, { zoneId: 'gold', search: '王名框' });
+  assert.ok(goldCartouches.some((i) => i.id === 'gold-cartouche'));
+  assert.ok(goldCartouches.some((i) => i.id === 'silver-cartouche'));
+  assert.ok(goldCartouches.every((i) => i.zoneId === 'gold'));
+});
+
 

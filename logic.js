@@ -328,15 +328,15 @@ export function calculateHaggleStrategy({
     } else if (totalAsk >= refFairMax * 2.5) {
       alertLevel = 'extreme';
       alertMessage = `嚴重浮報警報！開價高達合理行情的 ${(totalAsk / refFairMax).toFixed(1)} 倍（行情約 ${Math.round(refFairMin)}–${Math.round(refFairMax)} EGP）。建議直接鎖定行情底線反擊，或轉身換下一家！`;
-      openingCounter = roundToBazaarStep(Math.max(refFloor * 0.9, refFairMin * 0.78));
+      openingCounter = roundToBazaarStep(Math.max(refFloor, refFairMin * 0.78));
       targetMin = roundToBazaarStep(refFairMin);
       targetMax = roundToBazaarStep(refFairMax);
       walkAway = roundToBazaarStep(refFairMax * 1.1);
     } else {
       alertLevel = 'calibrated';
       alertMessage = `已依「${referenceItem.name}」2026 真實市場行情校準！合理成交區間為 ${roundToBazaarStep(refFairMin)}–${roundToBazaarStep(refFairMax)} EGP。`;
-      openingCounter = roundToBazaarStep(Math.min(openingCounter, refFairMin * 0.82));
-      targetMin = roundToBazaarStep(Math.min(targetMin, refFairMin));
+      openingCounter = roundToBazaarStep(Math.max(refFloor, Math.min(openingCounter, refFairMin * 0.82)));
+      targetMin = roundToBazaarStep(Math.max(refFloor, Math.min(targetMin, refFairMin)));
       targetMax = roundToBazaarStep(Math.min(targetMax, refFairMax));
       walkAway = roundToBazaarStep(Math.min(walkAway, refFairMax * 1.12));
     }
@@ -441,11 +441,12 @@ export function encodeEasternArabic(num) {
 /**
  * 篩選與排序商品目錄
  */
-export function filterAndSortItems(items, { category = 'all', search = '', tierOnly = 'all', sortBy = 'recommended' } = {}) {
+export function filterAndSortItems(items, { category = 'all', search = '', tierOnly = 'all', zoneId = 'all', sortBy = 'recommended' } = {}) {
   const q = String(search || '').trim().toLowerCase();
 
   let filtered = items.filter((item) => {
     if (category !== 'all' && item.category !== category) return false;
+    if (zoneId !== 'all' && item.zoneId !== zoneId) return false;
     if (tierOnly === 'S' && item.tier !== 'S') return false;
     if (tierOnly === 'fixed' && item.zoneId !== 'fixed' && !item.tags.some((t) => t.includes('明碼'))) return false;
     if (tierOnly === 'under200' && (item.tier === 'AVOID' || item.fairMaxEgp > 260)) return false;
@@ -613,7 +614,7 @@ export function calculateHaggleStrategyFromInput({
 
   const vendorFxWarning =
     safeCurrency === 'USD' && rawAsk > 0
-      ? `老闆喊價 $${rawAsk} USD（依參考匯率約 ${convertedAskEgp.toLocaleString('en-US')} EGP）。攤商收美金常壓低匯率或無條件進位多收 10–20%，建議改口以「埃鎊 (EGP)」議價並付埃鎊現金！`
+      ? `老闆喊價 $${rawAsk} USD（依參考匯率約 ${convertedAskEgp.toLocaleString('en-US')} EGP）。攤商收美金常壓低匯率或無條件進位多收 7–15%，建議改口以「埃鎊 (EGP)」議價並付埃鎊現金！`
       : '';
 
   return {
@@ -642,10 +643,10 @@ export function buildCounterOfferCard(amountEgp, rates = DEFAULT_RATES) {
     easternDigits: eastern,
     arabic: `أنا هدفع ${eastern} جنيه مصري`,
     chinese: `我願意付 ${safe.toLocaleString('en-US')} 埃及鎊（非美金）`,
-    phonetic: `阿納・哈德法 ${safe.toLocaleString('en-US')} 吉內・馬斯里`,
+    phonetic: `阿納・哈德法 ${safe.toLocaleString('en-US')} 給內・馬斯里`,
     roman: `Ana hadfa' ${safe} Gineih Masri (EGP ONLY — NOT USD)`,
     usdEquivalent,
-    egpVsUsdNote: 'EGP ONLY · 付埃鎊現金避免攤商差匯率多收 10–20%',
+    egpVsUsdNote: 'EGP ONLY · 付埃鎊現金避免攤商差匯率多收 7–15%',
     fxSummary: `${usdEquivalent} · ${formatPrice(safe, 'TWD', rates)}`,
   };
 }
