@@ -15,6 +15,7 @@ import {
   PRESET_PACKS,
   USD_EGP_TIPS,
   BONUS_FINDS,
+  LUXOR_GUIDE,
 } from '../data.js';
 
 import {
@@ -438,5 +439,105 @@ test('FOOD_SPOTS dataset integrity: 6 verified restaurants & street food spots w
     }
   }
 });
+
+test('LUXOR_GUIDE dataset integrity: trilingual AR/JA/FR sources, 12 verified items, 6 shops, 4 zones, 5 scams, 4 food spots, and real disk photos', () => {
+  assert.ok(LUXOR_GUIDE && typeof LUXOR_GUIDE === 'object', 'Expected LUXOR_GUIDE export');
+  const validLangs = new Set(['AR', 'JA', 'FR', 'EN']);
+  const validPayCurrencies = new Set(['EGP', 'EGP_STRICT', 'USD_OK']);
+
+  // Meta photos exist on disk
+  for (const key of ['photoHero', 'photoNight', 'photoAlabaster']) {
+    const p = LUXOR_GUIDE.meta[key];
+    assert.match(p, /^assets\/luxor\/[a-z0-9-]+\.jpg$/);
+    assert.ok(existsSync(new URL(`../${p}`, import.meta.url)), `Missing Luxor meta photo: ${p}`);
+  }
+
+  assert.equal(LUXOR_GUIDE.alerts.length, 4);
+  assert.equal(LUXOR_GUIDE.zones.length, 4);
+  assert.equal(LUXOR_GUIDE.cairoComparison.length, 6);
+  assert.equal(LUXOR_GUIDE.items.length, 12);
+  assert.equal(LUXOR_GUIDE.shops.length, 6);
+  assert.equal(LUXOR_GUIDE.scams.length, 5);
+  assert.equal(LUXOR_GUIDE.saidiPhrases.length, 4);
+  assert.equal(LUXOR_GUIDE.foodSpots.length, 4);
+
+  // Zones photos exist
+  for (const z of LUXOR_GUIDE.zones) {
+    assert.match(z.photo, /^assets\/luxor\/[a-z0-9-]+\.jpg$/);
+    assert.ok(existsSync(new URL(`../${z.photo}`, import.meta.url)), `Missing Luxor zone photo: ${z.photo}`);
+    assert.ok(z.mapsUrl.startsWith('https://'));
+  }
+
+  // 12 verified items
+  const validCats = new Set(LUXOR_GUIDE.itemCategories.map((c) => c.id));
+  const itemIds = new Set();
+  for (const item of LUXOR_GUIDE.items) {
+    assert.ok(item.id && !itemIds.has(item.id), `Duplicate Luxor item id: ${item.id}`);
+    itemIds.add(item.id);
+    assert.ok(validCats.has(item.category), `Invalid Luxor category: ${item.category}`);
+    assert.ok(validPayCurrencies.has(item.bestPayCurrency), `Invalid pay currency on ${item.id}`);
+    assert.ok(item.fairMinEgp > 0 && item.fairMinEgp <= item.fairMaxEgp, `Invalid fair range on ${item.id}`);
+    assert.ok(item.fairMaxEgp < item.touristAskEgp, `Expected fairMaxEgp < touristAskEgp on ${item.id}`);
+    assert.ok(Array.isArray(item.sources) && item.sources.length >= 2, `Need >=2 verified sources on ${item.id}`);
+    for (const src of item.sources) {
+      assert.ok(validLangs.has(src.lang), `Invalid lang on ${item.id}: ${src.lang}`);
+      assert.ok(src.url.startsWith('https://'), `Invalid URL on ${item.id}`);
+    }
+  }
+
+  // 6 verified shops + 4 food spots
+  for (const entry of [...LUXOR_GUIDE.shops, ...LUXOR_GUIDE.foodSpots]) {
+    assert.match(entry.photo, /^assets\/luxor\/[a-z0-9-]+\.jpg$/);
+    assert.ok(existsSync(new URL(`../${entry.photo}`, import.meta.url)), `Missing Luxor photo: ${entry.photo}`);
+    assert.ok(entry.mapsUrl.startsWith('https://'));
+    assert.ok(Array.isArray(entry.priceList) && entry.priceList.length >= 3);
+    for (const row of entry.priceList) {
+      assert.ok(row.name && row.minEgp > 0 && row.minEgp <= row.maxEgp);
+    }
+  }
+
+  // Trilingual bibliography coverage (AR + JA + FR)
+  const langs = new Set(LUXOR_GUIDE.sources.map((s) => s.lang));
+  assert.ok(langs.has('AR'), 'LUXOR_GUIDE.sources must include Arabic (AR) sources');
+  assert.ok(langs.has('JA'), 'LUXOR_GUIDE.sources must include Japanese (JA) sources');
+  assert.ok(langs.has('FR'), 'LUXOR_GUIDE.sources must include French (FR) sources');
+  for (const src of LUXOR_GUIDE.sources) {
+    assert.ok(src.url.startsWith('https://'), `Invalid Luxor bibliography URL: ${src.url}`);
+  }
+});
+
+test('Offline PWA Service Worker (sw.js) precaches every app file and every Cairo & Luxor photo on disk', () => {
+  const swSource = readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
+  assert.match(swSource, /khan-el-khalili-guide-v11/, 'Expected bumped sw.js cache version v11');
+
+  const quotedAssets = [...swSource.matchAll(/'(\.\/[^']*)'/g)].map((m) => m[1]);
+  const uniqueCached = new Set(quotedAssets);
+  assert.ok(uniqueCached.size >= 59, `Expected >=59 precached offline files in sw.js, got ${uniqueCached.size}`);
+
+  // Every precached path (except './') must exist on disk
+  for (const rel of uniqueCached) {
+    if (rel === './') continue;
+    const diskPath = rel.replace(/^\.\//, '');
+    assert.ok(existsSync(new URL(`../${diskPath}`, import.meta.url)), `sw.js lists missing offline asset: ${rel}`);
+  }
+
+  // Every photo referenced across Cairo ITEMS, HONEST_SHOPS, FOOD_SPOTS, and LUXOR_GUIDE must be in sw.js
+  const referencedPhotos = new Set([
+    ...ITEMS.map((i) => `./${i.image}`),
+    ...HONEST_SHOPS.map((s) => `./${s.storefrontImage}`),
+    ...FOOD_SPOTS.map((f) => `./${f.photo}`),
+    `./${LUXOR_GUIDE.meta.photoHero}`,
+    `./${LUXOR_GUIDE.meta.photoNight}`,
+    `./${LUXOR_GUIDE.meta.photoAlabaster}`,
+    ...LUXOR_GUIDE.zones.map((z) => `./${z.photo}`),
+    ...LUXOR_GUIDE.shops.map((s) => `./${s.photo}`),
+    ...LUXOR_GUIDE.foodSpots.map((f) => `./${f.photo}`),
+  ]);
+
+  for (const photo of referencedPhotos) {
+    assert.ok(uniqueCached.has(photo), `Referenced photo missing from sw.js offline precache: ${photo}`);
+  }
+});
+
 
 

@@ -3398,7 +3398,7 @@ a {
     text-align: center;
   }
 
-  /* Crisp Flat Bottom Bar */
+  /* Crisp Flat Bottom Bar (6 Tabs) */
   .thumb-dock {
     position: fixed;
     left: 0;
@@ -3406,7 +3406,7 @@ a {
     bottom: 0;
     z-index: 60;
     display: grid;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
+    grid-template-columns: repeat(6, minmax(0, 1fr));
     background: var(--topbar-bg);
     backdrop-filter: blur(10px);
     -webkit-backdrop-filter: blur(10px);
@@ -3419,14 +3419,16 @@ a {
     border: none;
     background: transparent;
     height: 56px;
+    padding: 0 2px;
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
     gap: 3px;
-    font-size: 10.5px;
+    font-size: 10px;
     font-weight: 600;
     color: var(--ink-muted);
+    white-space: nowrap;
   }
 
   .dock-btn::before {
@@ -3771,6 +3773,602 @@ a {
   .item-card-actions .btn {
     min-height: 40px;
     font-size: 13px;
+  }
+}
+
+/* ==================== Full Offline PWA Status Controls ==================== */
+.offline-banner {
+  background: var(--accent-primary);
+  color: #FCFBF7;
+  border-bottom: 1px solid var(--border-strong);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.offline-banner-inner {
+  padding: 7px 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.intro-bar-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.offline-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 9px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-xs);
+  background: var(--bg-surface);
+  color: var(--ink-secondary);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.3;
+  transition: border-color 0.14s ease, color 0.14s ease, background-color 0.14s ease;
+}
+
+.offline-pill:hover {
+  border-color: var(--ink-primary);
+  color: var(--ink-primary);
+}
+
+.offline-pill.is-ready {
+  border-color: var(--accent-olive);
+  background: var(--accent-olive-soft);
+  color: var(--accent-olive);
+}
+
+.offline-pill.is-busy {
+  border-color: var(--accent-brass);
+  background: var(--accent-brass-soft);
+  color: var(--ink-primary);
+}
+
+.offline-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--ink-muted);
+  flex-shrink: 0;
+}
+
+.offline-pill.is-ready .offline-dot {
+  background: var(--accent-olive);
+}
+
+.offline-pill.is-busy .offline-dot {
+  background: var(--accent-brass);
+}
+
+/* ==================== Panel 4: Luxor Souk Editorial Guide ==================== */
+.luxor-ar-pill {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 1px 9px 2px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-xs);
+  background: var(--bg-surface-alt);
+  font-family: var(--font-arabic);
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--accent-primary);
+  vertical-align: middle;
+}
+
+.luxor-jump-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.luxor-lead-spread {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  gap: 20px;
+  padding: 18px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-strong);
+  border-top: 3px solid var(--accent-primary);
+  border-radius: var(--radius-xs);
+  margin-bottom: 18px;
+}
+
+.luxor-lead-photo {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.luxor-lead-photo img {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xs);
+  display: block;
+}
+
+.luxor-lead-photo figcaption {
+  font-size: 11.5px;
+  color: var(--ink-muted);
+  line-height: 1.45;
+}
+
+.luxor-lead-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.luxor-kicker {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--accent-brass);
+}
+
+.luxor-lead-copy h3 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 20px;
+  line-height: 1.35;
+  color: var(--ink-primary);
+}
+
+.luxor-lead-copy > p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--ink-secondary);
+}
+
+.luxor-meta-strip {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 10px 12px;
+  background: var(--bg-surface-alt);
+  border-left: 3px solid var(--accent-brass);
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--ink-secondary);
+}
+
+.luxor-alabaster-callout {
+  display: grid;
+  grid-template-columns: 112px minmax(0, 1fr);
+  gap: 12px;
+  align-items: center;
+  padding: 10px;
+  background: var(--bg-surface-alt);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xs);
+  margin-top: auto;
+}
+
+.luxor-alabaster-callout img {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  border-radius: var(--radius-xs);
+  border: 1px solid var(--border);
+  display: block;
+}
+
+.luxor-alabaster-callout strong {
+  display: block;
+  font-size: 12.5px;
+  color: var(--ink-primary);
+  margin-bottom: 3px;
+}
+
+.luxor-alabaster-callout p {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--ink-secondary);
+}
+
+.luxor-alert-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 10px;
+}
+
+.luxor-alert-card {
+  padding: 13px 15px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--accent-brass);
+  border-radius: var(--radius-xs);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.luxor-alert-card.is-high {
+  border-left-color: var(--accent-terracotta);
+  background: var(--accent-terracotta-soft);
+}
+
+.luxor-alert-badge {
+  align-self: flex-start;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 1px 7px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-xs);
+  background: var(--bg-surface);
+  color: var(--ink-primary);
+}
+
+.luxor-alert-card h4 {
+  margin: 2px 0 0;
+  font-size: 14px;
+  line-height: 1.4;
+  color: var(--ink-primary);
+}
+
+.luxor-alert-card p {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: var(--ink-secondary);
+}
+
+/* Luxor vs Cairo Comparison Ledger Table */
+.luxor-compare-wrap {
+  width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-xs);
+  background: var(--bg-surface);
+  margin-bottom: 12px;
+}
+
+.luxor-compare-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.5px;
+  min-width: 600px;
+}
+
+.luxor-compare-table th {
+  text-align: left;
+  padding: 10px 12px;
+  background: var(--bg-surface-alt);
+  border-bottom: 1px solid var(--border-strong);
+  font-weight: 700;
+  color: var(--ink-primary);
+  white-space: nowrap;
+}
+
+.luxor-compare-table td {
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--border);
+  color: var(--ink-secondary);
+  line-height: 1.5;
+  vertical-align: top;
+}
+
+.luxor-compare-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.luxor-verdict-pill {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: var(--radius-xs);
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+  border: 1px solid var(--border-strong);
+}
+
+.luxor-verdict-pill.win-luxor {
+  background: var(--accent-olive-soft);
+  border-color: var(--accent-olive);
+  color: var(--accent-olive);
+}
+
+.luxor-verdict-pill.win-cairo {
+  background: var(--accent-primary-soft);
+  border-color: var(--accent-primary);
+  color: var(--accent-primary);
+}
+
+.luxor-verdict-pill.win-either {
+  background: var(--accent-brass-soft);
+  border-color: var(--accent-brass);
+  color: var(--ink-primary);
+}
+
+/* 12 Verified Luxor Items Grid */
+.luxor-items-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  margin-bottom: 10px;
+}
+
+.luxor-item-card {
+  padding: 15px 16px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-top: 2px solid var(--accent-primary);
+  border-radius: var(--radius-xs);
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-width: 0;
+}
+
+.luxor-item-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.luxor-item-cat {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 1px 7px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-xs);
+  background: var(--bg-surface-alt);
+  color: var(--ink-primary);
+}
+
+.luxor-item-verdict {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 1px 7px;
+  border-radius: var(--radius-xs);
+  background: var(--accent-brass-soft);
+  color: var(--ink-primary);
+}
+
+.luxor-item-card h4 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 15.5px;
+  line-height: 1.35;
+  color: var(--ink-primary);
+}
+
+.luxor-item-sub {
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 11.5px;
+  color: var(--ink-muted);
+}
+
+.luxor-item-sub .arabic-text {
+  font-size: 15px;
+  color: var(--ink-secondary);
+}
+
+.luxor-price-band {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xs);
+  background: var(--bg-surface-alt);
+  overflow: hidden;
+  margin: 2px 0;
+}
+
+.luxor-price-col {
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.luxor-price-col.is-fair {
+  border-right: 1px solid var(--border);
+  background: var(--accent-olive-soft);
+}
+
+.luxor-price-k {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--ink-muted);
+}
+
+.luxor-price-v {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--ink-primary);
+}
+
+.luxor-price-col.is-fair .luxor-price-v {
+  color: var(--accent-olive);
+}
+
+.luxor-price-col.is-ask .luxor-price-v {
+  color: var(--accent-terracotta);
+}
+
+.luxor-item-note {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: var(--ink-secondary);
+}
+
+.luxor-item-srcnote {
+  font-size: 12px;
+  color: var(--ink-muted);
+  border-top: 1px dashed var(--border);
+  padding-top: 6px;
+}
+
+.luxor-item-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: auto;
+  padding-top: 8px;
+}
+
+.luxor-item-actions .btn {
+  flex: 1 1 0;
+}
+
+.luxor-saidi-subhead {
+  margin: 22px 0 12px;
+  font-family: var(--font-display);
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--ink-primary);
+  border-left: 3px solid var(--accent-primary);
+  padding-left: 10px;
+}
+
+.luxor-sources-box {
+  padding: 15px 16px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xs);
+}
+
+.luxor-sources-lead {
+  margin: 0 0 10px;
+  font-size: 12.5px;
+  line-height: 1.6;
+  color: var(--ink-secondary);
+}
+
+@media (max-width: 900px) {
+  .luxor-lead-spread {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 768px) {
+  .luxor-lead-spread {
+    padding: 13px;
+    gap: 13px;
+  }
+
+  .luxor-alabaster-callout {
+    grid-template-columns: 88px minmax(0, 1fr);
+    gap: 10px;
+  }
+
+  .luxor-alert-grid,
+  .luxor-items-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .luxor-price-band {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .luxor-price-col.is-fair {
+    border-right: none;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .luxor-item-actions .btn {
+    min-height: 40px;
+  }
+
+  .intro-bar {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .section-rule {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .section-rule span {
+    white-space: normal;
+    line-height: 1.35;
+    font-size: 16.5px;
+    max-width: 100%;
+  }
+
+  .luxor-compare-wrap {
+    overflow-x: visible;
+    border: none;
+    background: transparent;
+  }
+
+  .luxor-compare-table {
+    min-width: 0;
+    width: 100%;
+    display: block;
+  }
+
+  .luxor-compare-table thead {
+    display: none;
+  }
+
+  .luxor-compare-table tbody {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    width: 100%;
+  }
+
+  .luxor-compare-table tr {
+    display: block;
+    width: 100%;
+    padding: 11px 12px;
+    background: var(--bg-surface);
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-xs);
+  }
+
+  .luxor-compare-table td {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    width: 100%;
+    padding: 5px 0;
+    border-bottom: 1px dashed var(--border);
+  }
+
+  .luxor-compare-table td:first-child {
+    padding-top: 0;
+  }
+
+  .luxor-compare-table td:last-child {
+    padding-bottom: 0;
+    border-bottom: none;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    padding-top: 8px;
+  }
+
+  .luxor-compare-table td::before {
+    content: attr(data-label);
+    font-size: 10.5px;
+    font-weight: 700;
+    color: var(--ink-muted);
+    letter-spacing: 0.03em;
   }
 }
 

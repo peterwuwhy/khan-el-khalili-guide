@@ -36,6 +36,7 @@ const BONUS_FINDS = Array.isArray(DATA.BONUS_FINDS) ? DATA.BONUS_FINDS : [];
 const MAP_LANDMARKS = Array.isArray(DATA.MAP_LANDMARKS) ? DATA.MAP_LANDMARKS : [];
 const MAP_ROUTES = Array.isArray(DATA.MAP_ROUTES) ? DATA.MAP_ROUTES : [];
 const FOOD_SPOTS = Array.isArray(DATA.FOOD_SPOTS) ? DATA.FOOD_SPOTS : [];
+const LUXOR_GUIDE = DATA.LUXOR_GUIDE || null;
 
 const STORAGE_KEY = 'khan_el_khalili_guide_v3';
 
@@ -50,6 +51,7 @@ const state = {
   quickAskRaw: 1000,
   quickAskEgp: 1000,
   foodFilter: 'all', // 'all' | 'meal' | 'cafe' | 'dessert' | 'street'
+  luxorCategory: 'all', // 'all' | 'alabaster' | 'spices' | 'textiles' | 'crafts' | 'local'
   catalog: {
     category: 'all',
     search: '',
@@ -403,7 +405,7 @@ function renderStreetCommandBar() {
 
 // ==================== Navigation & Currency ====================
 function switchTab(tabId, { scrollToMain = false, scrollBehavior = 'smooth' } = {}) {
-  const validTabs = ['catalog', 'haggle', 'map', 'arabic', 'checklist'];
+  const validTabs = ['catalog', 'haggle', 'map', 'luxor', 'arabic', 'checklist'];
   if (!validTabs.includes(tabId)) return;
   state.activeTab = tabId;
 
@@ -465,6 +467,7 @@ function renderAllDynamicViews() {
   renderBonusFinds();
   renderHaggleOutput();
   renderHonestShopsAndScams();
+  renderLuxorPanel();
   renderDecoderOutput();
   renderChecklistPanel();
 }
@@ -1867,6 +1870,470 @@ function renderFoodSpots() {
     .join('');
 }
 
+// ==================== Panel 4: Luxor Souk & West Bank Guide ====================
+function renderSourcePillsHtml(sources) {
+  if (!Array.isArray(sources)) return '';
+  return sources
+    .filter((src) => src && typeof src.url === 'string' && src.url.startsWith('https://'))
+    .map((src) => {
+      const langBadge =
+        src.lang === 'EN' && typeof src.label === 'string' && src.label.includes('官網')
+          ? '官網'
+          : src.lang || 'EN';
+      return `<a href="${escapeHtml(src.url)}" target="_blank" rel="noopener noreferrer" class="shop-source-pill" title="${escapeHtml(src.date ? `${src.label} (${src.date})` : src.label)}"><span class="shop-source-lang">${escapeHtml(langBadge)}</span><span>${escapeHtml(src.label)} ↗</span></a>`;
+    })
+    .join('');
+}
+
+function renderLuxorPanel() {
+  if (!LUXOR_GUIDE) return;
+
+  const overviewMount = document.getElementById('luxor-overview-mount');
+  if (overviewMount) {
+    const { meta, alerts, zones, cairoComparison } = LUXOR_GUIDE;
+
+    const alertsHtml = (alerts || [])
+      .map(
+        (a) => `
+        <article class="luxor-alert-card ${a.severity === 'high' ? 'is-high' : ''}">
+          <span class="luxor-alert-badge">${escapeHtml(a.badge)}</span>
+          <h4>${escapeHtml(a.title)}</h4>
+          <p>${escapeHtml(a.detail)}</p>
+        </article>`
+      )
+      .join('');
+
+    const zonesHtml = (zones || [])
+      .map(
+        (z, idx) => `
+        <article class="shop-card luxor-zone-card" id="luxor-zone-${escapeHtml(z.id)}">
+          <figure class="shop-photo-wrap">
+            <img src="${escapeHtml(z.photo)}" alt="${escapeHtml(z.name)} 實景照片" width="720" height="540" decoding="async" />
+            <figcaption class="shop-photo-cue">
+              <span class="shop-photo-tag">分區 ${String(idx + 1).padStart(2, '0')}</span>
+              <span>${escapeHtml(z.photoCue)}</span>
+            </figcaption>
+          </figure>
+          <div class="shop-card-body">
+            <div class="shop-head-row">
+              <span class="shop-badge">${escapeHtml(z.markupLevel)}</span>
+            </div>
+            <h4>${escapeHtml(z.name)}</h4>
+            <p class="food-ar-sub">${escapeHtml(z.arabicName)}</p>
+            <p class="shop-loc"><span dir="auto">${escapeHtml(z.location)}</span> · <span dir="ltr">${escapeHtml(z.hours)}</span></p>
+            <p class="shop-desc">${escapeHtml(z.highlights)}</p>
+            <div class="shop-tip-box">
+              <p class="shop-tip-text"><strong>在地採購策略：</strong>${escapeHtml(z.proTip)}</p>
+              ${
+                z.mapsUrl
+                  ? `<a href="${escapeHtml(z.mapsUrl)}" target="_blank" rel="noopener noreferrer" class="link-action shop-maps-link">Google Maps 導航 ↗</a>`
+                  : ''
+              }
+            </div>
+          </div>
+        </article>`
+      )
+      .join('');
+
+    const compareRowsHtml = (cairoComparison || [])
+      .map((row) => {
+        const winClass =
+          row.winner === 'luxor'
+            ? 'win-luxor'
+            : row.winner === 'cairo'
+            ? 'win-cairo'
+            : 'win-either';
+        return `
+          <tr>
+            <td data-label="採購品類"><strong>${escapeHtml(row.category)}</strong></td>
+            <td data-label="路克索實查">${escapeHtml(row.luxorNote)}</td>
+            <td data-label="開羅哈利利">${escapeHtml(row.cairoNote)}</td>
+            <td data-label="建議採購地"><span class="luxor-verdict-pill ${winClass}">${escapeHtml(row.verdict)}</span></td>
+          </tr>`;
+      })
+      .join('');
+
+    overviewMount.innerHTML = `
+      <div class="luxor-lead-spread">
+        <figure class="luxor-lead-photo">
+          <img src="${escapeHtml(meta.photoHero)}" alt="路克索市集 EL-SOUK 木牌坊入口實景" width="720" height="540" decoding="async" />
+          <figcaption>${escapeHtml(meta.photoHeroCaption)}</figcaption>
+        </figure>
+        <div class="luxor-lead-copy">
+          <span class="luxor-kicker">UPPER EGYPT FIELD REPORT · AR / JA / FR VERIFIED 2026</span>
+          <h3>從東岸神廟牌坊到西岸雪花石膏工坊：路克索怎麼逛才不被宰？</h3>
+          <p>${escapeHtml(meta.subtitle)}</p>
+          <div class="luxor-meta-strip">
+            <div><strong>黃金逛街時段：</strong><span dir="ltr">${escapeHtml(meta.bestHours)}</span></div>
+            <div><strong>核心原則：</strong>先去神廟正對面明碼店 <strong>Ata Bazar</strong> 摸底價，西岸石膏避開大巴工廠，大宗磁鐵毛巾留開羅 Jordi／Galal！</div>
+          </div>
+          <div class="luxor-alabaster-callout">
+            <img src="${escapeHtml(meta.photoAlabaster)}" alt="真品埃及方解石雪花石膏透光實測" width="720" height="540" decoding="async" />
+            <div>
+              <strong>路克索最強必買：天然方解石雪花石膏 4 步驗真</strong>
+              <p>① 手機手電筒緊貼底部透溫潤琥珀紋；② 冰涼沉重；③ 輕敲清脆如石；④ 內壁見手工鑿痕。<strong>切記：真品會吸水，不可直接裝水插花！</strong></p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="luxor-alert-grid" aria-label="2026-2027 路克索重要現場提醒">
+        ${alertsHtml}
+      </div>
+
+      <div class="section-rule" id="luxor-zones-anchor"><span>路克索 4 大購物街區實景詳解</span></div>
+      <div class="shops-grid luxor-zones-grid">${zonesHtml}</div>
+
+      <div class="section-rule" id="luxor-compare-anchor"><span>路克索市集 vs 開羅哈利利：哪裡買最划算？</span></div>
+      <div class="luxor-compare-wrap">
+        <table class="luxor-compare-table">
+          <thead>
+            <tr>
+              <th>採購品類</th>
+              <th>路克索實查行情與優勢</th>
+              <th>開羅哈利利對照</th>
+              <th>建議採購地</th>
+            </tr>
+          </thead>
+          <tbody>${compareRowsHtml}</tbody>
+        </table>
+      </div>
+    `;
+  }
+
+  renderLuxorItems();
+
+  // 6 Verified Honest Shops / Ateliers / Supermarkets
+  const shopsMount = document.getElementById('luxor-shops-mount');
+  if (shopsMount && Array.isArray(LUXOR_GUIDE.shops)) {
+    shopsMount.innerHTML = LUXOR_GUIDE.shops.map((s, idx) => {
+      const num = String(idx + 1).padStart(2, '0');
+      const priceRows = (s.priceList || [])
+        .map((p) => {
+          const priceHtml =
+            p.minEgp === p.maxEgp ? fmtStack(p.minEgp) : fmtRangeStack(p.minEgp, p.maxEgp);
+          return `
+            <div class="shop-price-row">
+              <span class="shop-price-item">
+                ${escapeHtml(p.name)}
+                ${p.unit ? `<span class="shop-price-unit">/ ${escapeHtml(p.unit)}</span>` : ''}
+              </span>
+              <span class="shop-price-val mono">${priceHtml}</span>
+            </div>`;
+        })
+        .join('');
+      const sourcePills = renderSourcePillsHtml(s.priceSourceUrls);
+      return `
+        <article class="shop-card" id="luxor-shop-${escapeHtml(s.id)}">
+          <figure class="shop-photo-wrap">
+            <img src="${escapeHtml(s.photo)}" alt="${escapeHtml(s.name)} 實景" width="720" height="540" decoding="async" />
+            <figcaption class="shop-photo-cue">
+              <span class="shop-photo-tag">路克索實景</span>
+              <span>${escapeHtml(s.photoCue)}</span>
+            </figcaption>
+          </figure>
+          <div class="shop-card-body">
+            <div class="shop-head-row">
+              <span class="shop-badge">${num} · ${escapeHtml(s.badge)}</span>
+              ${s.priceUpdated ? `<span class="shop-updated mono">${escapeHtml(s.priceUpdated)}</span>` : ''}
+            </div>
+            <h4>${escapeHtml(s.name)}</h4>
+            <p class="shop-loc"><span dir="auto">${escapeHtml(s.location)}</span> · <span dir="ltr">${escapeHtml(s.hours)}</span></p>
+            <p class="shop-desc">${escapeHtml(s.highlights)}</p>
+            ${
+              priceRows
+                ? `<div class="shop-price-ledger">
+                     <div class="shop-price-head">
+                       <span>店內實查品項</span>
+                       <span>2026 實查價位</span>
+                     </div>
+                     ${priceRows}
+                     ${
+                       s.priceSource || sourcePills
+                         ? `<footer class="shop-price-source">
+                              ${s.priceSource ? `<span>${escapeHtml(s.priceSource)}</span>` : ''}
+                              ${sourcePills ? `<div class="shop-source-links">${sourcePills}</div>` : ''}
+                            </footer>`
+                         : ''
+                     }
+                   </div>`
+                : ''
+            }
+            <div class="shop-tip-box">
+              <p class="shop-tip-text"><strong>內行提醒：</strong>${escapeHtml(s.proTip)}</p>
+              ${
+                s.mapsUrl
+                  ? `<a href="${escapeHtml(s.mapsUrl)}" target="_blank" rel="noopener noreferrer" class="link-action shop-maps-link">Google Maps 位置與導航 ↗</a>`
+                  : ''
+              }
+            </div>
+          </div>
+        </article>`;
+    }).join('');
+  }
+
+  // 5 Luxor-specific Scams + 4 Sa'idi Arabic Rescue Cards
+  const scamsMount = document.getElementById('luxor-scams-mount');
+  if (scamsMount) {
+    const scamsHtml = (LUXOR_GUIDE.scams || [])
+      .map(
+        (sc, idx) => `
+        <article class="scam-card">
+          <span class="scam-severity ${sc.severity === '中危' ? 'sev-mid' : ''}">${String(idx + 1).padStart(2, '0')} · ${escapeHtml(sc.severity)}陷阱</span>
+          <h4>${escapeHtml(sc.title)}</h4>
+          <p style="margin: 0; font-size: 13px; color: var(--ink-secondary);"><strong>套路：</strong>${escapeHtml(sc.trick)}</p>
+          <div class="scam-defense"><strong>反制：</strong>${escapeHtml(sc.defense)}</div>
+        </article>`
+      )
+      .join('');
+
+    const saidiHtml = (LUXOR_GUIDE.saidiPhrases || [])
+      .map(
+        (p) => `
+        <article class="phrase-card luxor-saidi-card">
+          <span class="phrase-cat">${escapeHtml(p.label)}</span>
+          <h3 class="phrase-zh">${escapeHtml(p.chinese)}</h3>
+          <div class="phrase-ar arabic-text">${escapeHtml(p.arabic)}</div>
+          <div class="phrase-phonetic">${escapeHtml(p.phonetic)}</div>
+          <div class="phrase-roman">${escapeHtml(p.roman)}</div>
+          <p class="phrase-usage">${escapeHtml(p.usage)}</p>
+          <div class="phrase-actions">
+            <button type="button" class="btn btn-primary btn-sm js-luxor-phrase-card" data-pid="${escapeHtml(p.id)}" style="flex: 1;">
+              大字亮給司機／老闆看
+            </button>
+            <button type="button" class="btn btn-secondary btn-sm js-luxor-speak" data-ar="${escapeHtml(p.arabic)}" title="語音朗讀">
+              🔊 聽發音
+            </button>
+          </div>
+        </article>`
+      )
+      .join('');
+
+    scamsMount.innerHTML = `
+      <div class="scams-grid">${scamsHtml}</div>
+      <div class="luxor-saidi-subhead">上埃及薩伊迪阿語救命字卡（點擊即可全螢幕亮字）</div>
+      <div class="phrases-grid">${saidiHtml}</div>
+    `;
+
+    scamsMount.querySelectorAll('.js-luxor-phrase-card').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const phrase = (LUXOR_GUIDE.saidiPhrases || []).find((p) => p.id === btn.dataset.pid);
+        if (phrase) {
+          openVendorCard({
+            badge: `LUXOR · ${phrase.label}`,
+            arabic: phrase.arabic,
+            chinese: phrase.chinese,
+            phonetic: phrase.phonetic,
+            roman: phrase.roman,
+          });
+        }
+      });
+    });
+
+    scamsMount.querySelectorAll('.js-luxor-speak').forEach((btn) => {
+      btn.addEventListener('click', () => speakArabic(btn.dataset.ar));
+    });
+  }
+
+  // 4 Verified Luxor Dining & Tea Stops
+  const foodMount = document.getElementById('luxor-food-mount');
+  if (foodMount && Array.isArray(LUXOR_GUIDE.foodSpots)) {
+    foodMount.innerHTML = LUXOR_GUIDE.foodSpots
+      .map((f, idx) => {
+        const num = String(idx + 1).padStart(2, '0');
+        const priceRows = (f.priceList || [])
+          .map((p) => {
+            const priceHtml =
+              p.minEgp === p.maxEgp ? fmtStack(p.minEgp) : fmtRangeStack(p.minEgp, p.maxEgp);
+            return `
+              <div class="shop-price-row">
+                <span class="shop-price-item">
+                  ${escapeHtml(p.name)}
+                  ${p.unit ? `<span class="shop-price-unit">/ ${escapeHtml(p.unit)}</span>` : ''}
+                </span>
+                <span class="shop-price-val mono">${priceHtml}</span>
+              </div>`;
+          })
+          .join('');
+        const sourcePills = renderSourcePillsHtml(f.priceSourceUrls);
+        return `
+          <article class="shop-card food-card" id="luxor-food-${escapeHtml(f.id)}">
+            <figure class="shop-photo-wrap">
+              <img src="${escapeHtml(f.photo)}" alt="${escapeHtml(f.name)} 周邊實景" width="720" height="540" decoding="async" />
+              <figcaption class="shop-photo-cue">
+                <span class="shop-photo-tag">路克索餐飲</span>
+                <span>${escapeHtml(f.photoCue)}</span>
+              </figcaption>
+            </figure>
+            <div class="shop-card-body">
+              <div class="shop-head-row">
+                <span class="shop-badge">${num} · ${escapeHtml(f.badge)}</span>
+                ${f.priceUpdated ? `<span class="shop-updated mono">${escapeHtml(f.priceUpdated)}</span>` : ''}
+              </div>
+              <h4>${escapeHtml(f.name)}</h4>
+              ${f.arabicName ? `<p class="food-ar-sub">${escapeHtml(f.arabicName)}</p>` : ''}
+              <p class="shop-loc">
+                ${f.walkTime ? `<span class="food-walk-pill">${escapeHtml(f.walkTime)}</span>` : ''}
+                <span dir="auto">${escapeHtml(f.location)}</span> · <span dir="ltr">${escapeHtml(f.hours)}</span>
+              </p>
+              <p class="shop-desc">${escapeHtml(f.highlights)}</p>
+              ${f.mustOrder ? `<div class="food-must-order"><strong>必點招牌：</strong>${escapeHtml(f.mustOrder)}</div>` : ''}
+              ${
+                priceRows
+                  ? `<div class="shop-price-ledger">
+                       <div class="shop-price-head">
+                         <span>招牌餐點與飲品</span>
+                         <span>2026 實查價位</span>
+                       </div>
+                       ${priceRows}
+                       ${
+                         f.priceSource || sourcePills
+                           ? `<footer class="shop-price-source">
+                                ${f.priceSource ? `<span>${escapeHtml(f.priceSource)}</span>` : ''}
+                                ${sourcePills ? `<div class="shop-source-links">${sourcePills}</div>` : ''}
+                              </footer>`
+                           : ''
+                       }
+                     </div>`
+                  : ''
+              }
+              <div class="shop-tip-box">
+                <p class="shop-tip-text"><strong>點餐與現金提醒：</strong>${escapeHtml(f.diningTip)}</p>
+                ${
+                  f.mapsUrl
+                    ? `<a href="${escapeHtml(f.mapsUrl)}" target="_blank" rel="noopener noreferrer" class="link-action shop-maps-link">Google Maps 位置與導航 ↗</a>`
+                    : ''
+                }
+              </div>
+            </div>
+          </article>`;
+      })
+      .join('');
+  }
+
+  // Trilingual Sources Bibliography
+  const sourcesMount = document.getElementById('luxor-sources-mount');
+  if (sourcesMount && Array.isArray(LUXOR_GUIDE.sources)) {
+    const arCount = LUXOR_GUIDE.sources.filter((s) => s.lang === 'AR').length;
+    const jaCount = LUXOR_GUIDE.sources.filter((s) => s.lang === 'JA').length;
+    const frCount = LUXOR_GUIDE.sources.filter((s) => s.lang === 'FR').length;
+    sourcesMount.innerHTML = `
+      <div class="luxor-sources-box">
+        <p class="luxor-sources-lead">
+          本頁路克索價格與現地情報由 <strong>3 位獨立多語查證代理</strong>交叉比對完成：
+          阿拉伯語在地新聞與型錄（${arCount} 篇）＋ 日語 2025–2026 實買收據與票根（${jaCount} 篇）＋ 法語深度在地指南（${frCount} 篇）與官方菜單。所有來源均可點擊查驗（離線時以本機資料瀏覽）：
+        </p>
+        <div class="shop-source-links">${renderSourcePillsHtml(LUXOR_GUIDE.sources)}</div>
+      </div>`;
+  }
+}
+
+function renderLuxorItems() {
+  if (!LUXOR_GUIDE) return;
+  const filterBar = document.getElementById('luxor-items-filter-bar');
+  const itemsMount = document.getElementById('luxor-items-mount');
+  if (!itemsMount) return;
+
+  const categories = LUXOR_GUIDE.itemCategories || [];
+  const allItems = LUXOR_GUIDE.items || [];
+
+  if (filterBar) {
+    filterBar.innerHTML = categories
+      .map((c) => {
+        const count =
+          c.id === 'all' ? allItems.length : allItems.filter((item) => item.category === c.id).length;
+        const active = state.luxorCategory === c.id;
+        return `<button type="button" class="chip js-luxor-cat ${active ? 'active' : ''}" data-lcat="${escapeHtml(c.id)}" aria-pressed="${active ? 'true' : 'false'}">${escapeHtml(c.label)} (${count})</button>`;
+      })
+      .join('');
+
+    filterBar.querySelectorAll('.js-luxor-cat').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.luxorCategory = btn.dataset.lcat || 'all';
+        renderLuxorItems();
+      });
+    });
+  }
+
+  const visibleItems =
+    state.luxorCategory === 'all'
+      ? allItems
+      : allItems.filter((item) => item.category === state.luxorCategory);
+
+  itemsMount.innerHTML = visibleItems
+    .map((item) => {
+      const payMeta = getPayCurrencyMeta(item.bestPayCurrency);
+      const sourcePills = renderSourcePillsHtml(item.sources);
+      return `
+        <article class="luxor-item-card" id="luxor-item-${escapeHtml(item.id)}">
+          <div class="luxor-item-head">
+            <span class="luxor-item-cat">${escapeHtml(item.categoryLabel)}</span>
+            <span class="luxor-item-verdict">${escapeHtml(item.verdictBadge)}</span>
+            <span class="pay-badge ${payMeta.badgeClass}">${escapeHtml(payMeta.shortLabel)}</span>
+          </div>
+          <h4>${escapeHtml(item.name)}</h4>
+          <p class="luxor-item-sub">
+            <span>${escapeHtml(item.enName)}</span>
+            <span class="arabic-text" lang="ar" dir="rtl">${escapeHtml(item.arabic)}</span>
+          </p>
+
+          <div class="luxor-price-band">
+            <div class="luxor-price-col is-fair">
+              <span class="luxor-price-k">實查合理價 / ${escapeHtml(item.unit)}</span>
+              <strong class="luxor-price-v mono">${fmtRangeStack(item.fairMinEgp, item.fairMaxEgp)}</strong>
+            </div>
+            <div class="luxor-price-col is-ask">
+              <span class="luxor-price-k">觀光區常見開價</span>
+              <strong class="luxor-price-v mono">${fmtStack(item.touristAskEgp)}</strong>
+            </div>
+          </div>
+
+          <p class="luxor-item-note"><strong>哪裡買：</strong>${escapeHtml(item.whereToBuy)}</p>
+          <p class="luxor-item-note"><strong>真偽與避坑：</strong>${escapeHtml(item.authenticityCheck)}</p>
+          <p class="luxor-item-note luxor-item-srcnote">${escapeHtml(item.priceNote)}</p>
+
+          ${sourcePills ? `<div class="shop-source-links" style="margin-top: 6px;">${sourcePills}</div>` : ''}
+
+          <div class="luxor-item-actions">
+            <button type="button" class="btn btn-primary btn-sm js-luxor-haggle" data-ask="${item.touristAskEgp}" data-name="${escapeHtml(item.name)}">帶入殺價試算</button>
+            <button type="button" class="btn btn-secondary btn-sm js-luxor-flash" data-egp="${item.fairMinEgp}" data-ar="${escapeHtml(item.arabic)}" data-name="${escapeHtml(item.name)}">亮目標底價</button>
+          </div>
+        </article>`;
+    })
+    .join('');
+
+  itemsMount.querySelectorAll('.js-luxor-haggle').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const ask = Number(btn.dataset.ask) || 500;
+      state.haggle.itemId = '';
+      state.haggle.inputCurrency = 'EGP';
+      state.haggle.rawAsk = ask;
+      state.haggle.askingPriceEgp = ask;
+      state.haggle.zoneType = 'entrance';
+      syncHaggleInputsFromState();
+      switchTab('haggle', { scrollToMain: true });
+      showToast(`已將「${btn.dataset.name}」常見開價 ${ask} EGP 帶入殺價試算`);
+    });
+  });
+
+  itemsMount.querySelectorAll('.js-luxor-flash').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const egp = Number(btn.dataset.egp) || 100;
+      const card = buildCounterOfferCard(egp, state.rates);
+      openVendorCard({
+        badge: `LUXOR TARGET · ${btn.dataset.name}`,
+        arabic: card.arabic,
+        bigEgp: `${card.amountEgp.toLocaleString('en-US')} EGP`,
+        usdSub: `≈ ${card.usdEquivalent} USD`,
+        egpWarn: 'EGP ONLY · NOT USD（付埃鎊現金）',
+        chinese: `${btn.dataset.name}：目標底價 ${egp} EGP`,
+        phonetic: `${card.phonetic}（${card.fxSummary}）`,
+        roman: `${card.roman} · ${btn.dataset.ar}`,
+      });
+    });
+  });
+}
+
 // ==================== Panel 4: Arabic Cards & Eastern Numerals Decoder ====================
 function initArabicPanel() {
   const keypad = document.getElementById('arabic-keypad');
@@ -2391,7 +2858,11 @@ function init() {
     }, 100);
   });
 
-  document.querySelectorAll('.js-map-jump').forEach((btn) => {
+  document.getElementById('hero-go-luxor')?.addEventListener('click', () => {
+    switchTab('luxor', { scrollToMain: true });
+  });
+
+  document.querySelectorAll('.js-map-jump, .js-luxor-jump').forEach((btn) => {
     btn.addEventListener('click', () => {
       const targetId = btn.dataset.target;
       if (targetId) {
@@ -2465,7 +2936,7 @@ function init() {
   updateChecklistBadge();
   renderAllDynamicViews();
 
-  const validHashTabs = ['catalog', 'haggle', 'map', 'arabic', 'checklist'];
+  const validHashTabs = ['catalog', 'haggle', 'map', 'luxor', 'arabic', 'checklist'];
   const applyHashRoute = (hashRaw, behavior = 'auto') => {
     const hashTab = String(hashRaw || '').replace('#', '');
     if (hashTab === 'food') {
@@ -2485,9 +2956,119 @@ function init() {
     applyHashRoute(window.location.hash, 'smooth');
   });
 
-  if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
-    navigator.serviceWorker.register('./sw.js').catch(() => {});
+  initOfflineSupport();
+}
+
+// ==================== Full Offline PWA Support ====================
+function initOfflineSupport() {
+  const banner = document.getElementById('offline-banner');
+  const btn = document.getElementById('offline-cache-btn');
+  const dot = document.getElementById('offline-dot');
+  const text = document.getElementById('offline-status-text');
+
+  const syncNetworkBanner = () => {
+    const offline = typeof navigator !== 'undefined' && navigator.onLine === false;
+    if (banner) banner.hidden = !offline;
+    if (offline && text && !btn?.classList.contains('is-ready')) {
+      text.textContent = '離線瀏覽中';
+    }
+  };
+
+  syncNetworkBanner();
+  window.addEventListener('online', () => {
+    syncNetworkBanner();
+    showToast('網路已恢復連線');
+  });
+  window.addEventListener('offline', () => {
+    syncNetworkBanner();
+    showToast('已切換為離線模式，所有行情、殺價計算與已快取照片皆可正常瀏覽');
+  });
+
+  const setOfflinePill = (mode, label) => {
+    if (!btn || !text) return;
+    btn.classList.remove('is-ready', 'is-busy');
+    if (mode === 'ready') btn.classList.add('is-ready');
+    if (mode === 'busy') btn.classList.add('is-busy');
+    if (dot) dot.dataset.state = mode;
+    text.textContent = label;
+  };
+
+  if (!('serviceWorker' in navigator) || !location.protocol.startsWith('http')) {
+    setOfflinePill('idle', '請由網址開啟啟用離線');
+    return;
   }
+
+  let swReg = null;
+  let userTriggered = false;
+
+  const handleStatusMessage = (payload) => {
+    if (!payload || payload.type !== 'OFFLINE_PROGRESS') return;
+    const { cached, total, ready } = payload;
+    if (ready) {
+      setOfflinePill('ready', `✓ 離線就緒（全站 ${total} 檔）`);
+      if (userTriggered) {
+        userTriggered = false;
+        showToast(`離線版已完整快取（開羅＋路克索共 ${total} 檔），開飛航模式也能暢看！`);
+      }
+    } else if (cached > 0) {
+      setOfflinePill('busy', `離線快取中 ${cached}/${total}`);
+    } else {
+      setOfflinePill('idle', '點此下載完整離線版');
+    }
+  };
+
+  navigator.serviceWorker.addEventListener('message', (event) => {
+    handleStatusMessage(event.data);
+  });
+
+  const requestSwStatus = async () => {
+    try {
+      const reg = swReg || (await navigator.serviceWorker.ready);
+      const worker = reg.active || navigator.serviceWorker.controller;
+      if (worker) {
+        worker.postMessage({ type: 'GET_OFFLINE_STATUS' });
+      }
+    } catch {
+      // Ignore SW status query failures
+    }
+  };
+
+  navigator.serviceWorker
+    .register('./sw.js')
+    .then((reg) => {
+      swReg = reg;
+      if (reg.active) {
+        requestSwStatus();
+      } else {
+        navigator.serviceWorker.ready.then(() => requestSwStatus());
+      }
+    })
+    .catch(() => {
+      setOfflinePill('idle', '離線快取待啟用');
+    });
+
+  btn?.addEventListener('click', async () => {
+    if (navigator.onLine === false) {
+      showToast('目前處於離線狀態，已快取內容可直接使用！');
+      return;
+    }
+    userTriggered = true;
+    setOfflinePill('busy', '正在打包離線圖庫…');
+    try {
+      const reg = swReg || (await navigator.serviceWorker.ready);
+      const worker = reg.active || navigator.serviceWorker.controller;
+      if (worker) {
+        worker.postMessage({ type: 'CACHE_ALL_OFFLINE' });
+      } else {
+        userTriggered = false;
+        setOfflinePill('idle', '請重新整理啟用離線');
+      }
+    } catch {
+      userTriggered = false;
+      setOfflinePill('idle', '離線快取失敗，請重試');
+    }
+  });
 }
 
 document.addEventListener('DOMContentLoaded', init);
+
